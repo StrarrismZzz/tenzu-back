@@ -242,6 +242,24 @@ async def list_workflow_statuses_to_reorder(
     return sorted([s async for s in qs], key=lambda s: order[s.id])
 
 
+async def lock_workflow_statuses_for_update(workflow_id: UUID) -> None:
+    """Acquire row-level locks on every status of a workflow.
+
+    Called inside the reorder transaction (transaction_atomic_async) BEFORE any
+    neighbour snapshot is read, so concurrent reorders of the same workflow are
+    serialized and cannot compute the same offset from a stale neighbour view.
+    No schema change: uses the existing WorkflowStatus rows.
+    """
+    qs = (
+        WorkflowStatus.objects.filter(workflow_id=workflow_id)
+        .order_by("id")
+        .select_for_update()
+    )
+    # Force queryset evaluation so the locks are actually acquired.
+    async for _ in qs:
+        pass
+
+
 async def list_workflow_status_neighbors(
     workflow_id: UUID, status: WorkflowStatus, excludes: WorkflowStatusFilters = {}
 ) -> Neighbor[WorkflowStatus]:

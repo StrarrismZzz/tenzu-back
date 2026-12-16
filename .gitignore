@@ -292,7 +292,7 @@ celerybeat.pid
 *.sage.py
 
 # Environments
-secrets.env
+secrets.env*
 
 .venv
 env/
