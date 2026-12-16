@@ -1,0 +1,415 @@
+schema_version: "1.0"
+artifact: risk_register
+artifact_id: repo:risk-register
+scope:
+  id: scope:repo
+  kind: repo
+  source: /home/zhengxiaohui/course/tenzu-back
+  docs_path: /home/zhengxiaohui/.pi/agent/workspaces/--home-zhengxiaohui-course-tenzu-back--/docs/agent/api
+status: current
+evidence_mode: observed
+last_validated: "2026-12-16T01:14:38Z"
+owners:
+  primary: BIRU
+  source_of_truth: true
+depends_on:
+  artifacts:
+    - repo:architecture
+    - repo:data-model
+    - repo:invariants
+    - repo:dependency-rules
+    - repo:design-issues
+    - repo:testing-strategy
+  scopes:
+    - scope:repo
+  contracts: []
+evidence:
+  - id: ev:ldap-lax
+    kind: file
+    path: src/configurations/conf/auth.py
+    symbol: LDAPActivation
+    command: null
+    observation: LDAP lax (CAN_USE) mode comment warns that username conflict with db users is not handled and account takeover from LDAP is possible.
+    confidence: high
+  - id: ev:events-manager
+    kind: file
+    path: src/events/event_manager.py
+    symbol: EventsManager.publish
+    command: null
+    observation: publish catches redis AuthenticationError/ConnectionError and calls capture_exception, so request path continues but realtime is degraded.
+    confidence: high
+  - id: ev:tasksqueue-conf
+    kind: file
+    path: src/configurations/conf/tasksqueue.py
+    symbol: TaskQueueSettings
+    command: null
+    observation: TASKS_MODULES_PATHS includes "tokens.tasks" but no src/tokens package exists.
+    confidence: high
+  - id: ev:pytest-ignore
+    kind: file
+    path: src/pytest.ini
+    symbol: null
+    command: null
+    observation: addopts ignore tests/integration and tests/unit, excluding legacy Taiga suites from the default run.
+    confidence: high
+  - id: ev:coveragerc
+    kind: file
+    path: src/.coveragerc
+    symbol: null
+    command: null
+    observation: coverage config has no fail-under threshold; branch coverage on, show_missing on.
+    confidence: high
+  - id: ev:precommit
+    kind: file
+    path: .pre-commit-config.yaml
+    symbol: null
+    command: null
+    observation: ruff runs only --select=I (isort) + ruff-format; no architecture/layer enforcement hook.
+    confidence: high
+  - id: ev:base-commons-cycle
+    kind: file
+    path: src/base/db/models/__init__.py
+    symbol: null
+    command: null
+    observation: base/db/models imports commons.utils.uuid while commons/utils/ordering imports base.repositories.neighbors and commons/storage/models imports base.db.models (base<->commons cycle).
+    confidence: high
+  - id: ev:workflows-stories
+    kind: file
+    path: src/workflows/services/__init__.py
+    symbol: null
+    command: null
+    observation: workflows/services imports stories.stories.repositories and stories.stories.services, inverting stories->workflows data dependency.
+    confidence: high
+  - id: ev:commons-storage
+    kind: file
+    path: src/commons/storage/permissions.py
+    symbol: null
+    command: null
+    observation: commons/storage/permissions.py imports projects.projects.permissions and workspaces.workspaces.permissions; repositories/services import users.models.
+    confidence: high
+  - id: ev:story-model
+    kind: file
+    path: src/stories/stories/models.py
+    symbol: Story
+    command: null
+    observation: Story has both description (TextField) and description_binary (BinaryField) with migrations migrating between them.
+    confidence: high
+  - id: ev:import-export
+    kind: file
+    path: src/configurations/conf/storage.py
+    symbol: StorageSettings
+    command: null
+    observation: IMPORTATION_MAX_UPLOAD_FILE_SIZE 20GB, IMPORTATION_RETRY_ATTEMPTS 5, exponential wait; async import/export + legacy taiga integration tests exist.
+    confidence: high
+  - id: ev:requirements
+    kind: file
+    path: buildrun/docker/tenzu/requirements/commons.in
+    symbol: null
+    command: null
+    observation: granian, gunicorn, uvicorn, daphne all present as dependencies; production server not pinned.
+    confidence: high
+  - id: ev:ci
+    kind: file
+    path: .gitlab-ci.yml
+    symbol: null
+    command: null
+    observation: CI defines build/test/deploy stages but no SLO/SLI definitions observed.
+    confidence: high
+  - id: ev:martor-sanitization
+    kind: file
+    path: src/configurations/settings.py
+    symbol: null
+    command: null
+    observation: Markdown/HTML output is governed by MARTOR_ALLOWED_URL_SCHEMES (http/https/mailto) and ALLOWED_HTML_TAGS allowlists; feeds content is Markdown and story description is BlockNote.
+    confidence: medium
+  - id: ev:storage-conf
+    kind: file
+    path: src/configurations/conf/storage.py
+    symbol: StorageSettings
+    command: null
+    observation: TUS_UPLOAD_EXPIRATION 48h, DAYS_TO_STORE_DELETED_STORAGED_OBJECTS 90; cleanup crons for TUS and deleted storage.
+    confidence: high
+  - id: ev:workflow-update-unguarded
+    kind: file
+    path: src/workflows/repositories.py
+    symbol: update_workflow
+    command: null
+    observation: "Pre-fix (before 0e340af): update_workflow (line 119) and WorkflowStatus reorder paths had no version/lock guard; OCC (src/base/occ) was invoked only in stories/stories/repositories.py (line 196)."
+    confidence: high
+  - id: ev:workflow-reorder-guard
+    kind: file
+    path: src/workflows/repositories.py
+    symbol: lock_workflow_statuses_for_update
+    command: null
+    observation: "lock_workflow_statuses_for_update (line 245) takes select_for_update on workflow statuses inside the reorder transaction; services serialize in-process reorders with a per-loop asyncio.Lock (reorder_workflow_statuses). Commit 0e340af; verified by testplan:concurrency-reorder (3 passed)."
+    confidence: high
+  - id: ev:occ
+    kind: file
+    path: src/base/occ/repositories.py
+    symbol: update
+    command: null
+    observation: OCC version increment + current_version check exists but is wired only into stories repository updates, not workflows.
+    confidence: high
+  - id: ev:single-db
+    kind: file
+    path: src/configurations/settings.py
+    symbol: DATABASES
+    command: null
+    observation: Single default PostgreSQL database; no replica/failover configuration observed.
+    confidence: high
+
+unknowns:
+  - id: unknown:prod-secrets
+    description: Actual production secret values and deployment topology (ArgoCD/SRE repo) are outside this repo; risk severity for prod-only issues is inferred.
+    confidence: medium
+  - id: unknown:procrastinate-failure-mode
+    description: Whether the dangling "tokens.tasks" module causes worker startup failure or only a warning was not executed/verified.
+    confidence: medium
+
+notes: >-
+  Risks are repo-evidenced, ordered by id, and reference component:*/entity:*/invariant:*/issue:*/flow:* and testplan:*
+  records from prior artifacts. Severity reflects potential impact; confidence reflects evidence strength. Generic or
+  speculative risks were omitted. Resolved risks with no live references (secrets-bak-untracked, mislabeled-root-readme)
+  were removed per the current-truth rule; risk:concurrency-corruption is retained as mitigated because
+  testplan:concurrency-reorder references it.
+
+risks:
+  - id: risk:base-commons-cycle
+    title: base and commons form a package import cycle
+    severity: medium
+    confidence: high
+    status: open
+    evidence_refs:
+      - ev:base-commons-cycle
+    affected_refs:
+      - component:base
+      - component:commons
+      - issue:base-commons-cycle
+    recommended_action: Break the cycle by extracting shared primitives (uuid/neighbors ordering) into a single lower-level module; enforce with an architecture gate.
+    mitigation_refs: []
+    test_refs:
+      - testplan:architecture-gate
+  - id: risk:commons-storage-domain-coupling
+    title: Shared storage module depends on domain authorization
+    severity: medium
+    confidence: high
+    status: open
+    evidence_refs:
+      - ev:commons-storage
+    affected_refs:
+      - component:commons
+      - component:projects
+      - component:workspaces
+      - issue:commons-storage-domain-coupling
+    recommended_action: Inject authorization via a callback/plugin or move storage authorization to a domain-level service so commons/storage stays persistence-only.
+    mitigation_refs: []
+    test_refs:
+      - testplan:architecture-gate
+  - id: risk:concurrency-corruption
+    title: Concurrent updates corrupt ordering or references
+    severity: medium
+    confidence: high
+    status: mitigated
+    evidence_refs:
+      - ev:workflow-update-unguarded
+      - ev:occ
+      - ev:workflow-reorder-guard
+    affected_refs:
+      - entity:story
+      - entity:workflow-status
+      - invariant:optimistic-concurrency
+      - invariant:ordered-entities
+      - invariant:reorder-concurrency-guard
+    recommended_action: "Mitigated 2026-12-09 (commit 0e340af): select_for_update + asyncio.Lock guard with contract tests. Residual: verify Story reorder paths use equivalent protection and keep the concurrency tests in CI."
+    mitigation_refs:
+      - invariant:optimistic-concurrency
+      - invariant:reorder-concurrency-guard
+    test_refs:
+      - testplan:concurrency-reorder
+      - testplan:correctness-invariants
+  - id: risk:dangling-tasks-module-worker-startup
+    title: Dangling tasks module may break worker startup
+    severity: medium
+    confidence: high
+    status: open
+    evidence_refs:
+      - ev:tasksqueue-conf
+    affected_refs:
+      - component:tasksqueue
+      - issue:dangling-tokens-tasks-module
+    recommended_action: Remove or restore the "tokens.tasks" entry in TASKS_MODULES_PATHS and add a worker startup smoke test.
+    mitigation_refs: []
+    test_refs:
+      - testplan:operability-smoke
+  - id: risk:import-export-data-integrity
+    title: Import/export can corrupt or lose project data
+    severity: medium
+    confidence: medium
+    status: open
+    evidence_refs:
+      - ev:import-export
+    affected_refs:
+      - component:import_export
+      - entity:project
+      - entity:story
+    recommended_action: Add import/export round-trip tests (incl. legacy Taiga fixtures) and assert retry/backoff behavior; verify transaction boundaries.
+    mitigation_refs: []
+    test_refs:
+      - testplan:import-export
+  - id: risk:ldap-lax-account-takeover
+    title: LDAP lax mode permits account takeover on username conflict
+    severity: high
+    confidence: high
+    status: open
+    evidence_refs:
+      - ev:ldap-lax
+    affected_refs:
+      - component:auth
+      - entity:user
+      - invariant:lowercase-identity
+    recommended_action: Avoid lax (CAN_USE) mode in production, or add a conflict-resolution guard; add a test asserting no takeover when LDAP and local usernames collide.
+    mitigation_refs: []
+    test_refs:
+      - testplan:security-auth
+  - id: risk:legacy-taiga-tests-excluded
+    title: Legacy Taiga suites excluded from default test run
+    severity: medium
+    confidence: high
+    status: open
+    evidence_refs:
+      - ev:pytest-ignore
+    affected_refs:
+      - component:import_export
+      - scope:repo
+    recommended_action: Re-enable tests/unit and tests/integration (or migrate their cases into per-app suites) so Taiga compatibility regressions are caught.
+    mitigation_refs: []
+    test_refs:
+      - testplan:import-export
+  - id: risk:no-architecture-gate
+    title: Layering rules are not machine-enforced
+    severity: medium
+    confidence: high
+    status: open
+    evidence_refs:
+      - ev:precommit
+    affected_refs:
+      - component:base
+      - component:commons
+      - issue:no-arch-enforcement
+    recommended_action: Add an import-linter (or equivalent) enforcing shared-not-domain / no-cycles / cross-domain-via-events, wired into CI.
+    mitigation_refs: []
+    test_refs:
+      - testplan:architecture-gate
+  - id: risk:no-coverage-gate
+    title: No minimum coverage threshold enforced
+    severity: low
+    confidence: high
+    status: open
+    evidence_refs:
+      - ev:coveragerc
+    affected_refs:
+      - scope:repo
+    recommended_action: Add a --fail-under threshold (or coverage gate) in CI to prevent silent coverage regressions.
+    mitigation_refs: []
+    test_refs: []
+  - id: risk:no-explicit-slo
+    title: Availability and latency SLOs are not defined
+    severity: low
+    confidence: medium
+    status: open
+    evidence_refs:
+      - ev:ci
+    affected_refs:
+      - component:system
+      - issue:no-explicit-slo
+    recommended_action: Document SLO/SLI targets (or reference the SRE repo) so availability/performance can be measured and validated.
+    mitigation_refs: []
+    test_refs: []
+  - id: risk:production-server-ambiguity
+    title: Production ASGI/WSGI server is unpinned
+    severity: low
+    confidence: medium
+    status: open
+    evidence_refs:
+      - ev:requirements
+    affected_refs:
+      - component:configurations
+      - issue:production-server-ambiguity
+    recommended_action: Pin and document the production server (and worker settings) in the deploy configuration.
+    mitigation_refs: []
+    test_refs:
+      - testplan:operability-smoke
+  - id: risk:redis-pubsub-outage-degradation
+    title: Realtime events and collaboration degrade on Redis outage
+    severity: medium
+    confidence: high
+    status: open
+    evidence_refs:
+      - ev:events-manager
+    affected_refs:
+      - component:events
+      - component:stories
+      - flow:websocket-events
+    recommended_action: Keep the capture_exception degradation path and add a test asserting publish failures are captured and do not fail the request; consider alerting on repeated failures.
+    mitigation_refs: []
+    test_refs:
+      - testplan:realtime-degradation
+  - id: risk:single-db-no-failover
+    title: Single PostgreSQL instance without failover/backup config
+    severity: medium
+    confidence: medium
+    status: open
+    evidence_refs:
+      - ev:single-db
+    affected_refs:
+      - component:configurations
+    recommended_action: Confirm backup/failover/DR strategy in the deployment (ArgoCD/SRE) layer and document recovery RTO/RPO.
+    mitigation_refs: []
+    test_refs: []
+  - id: risk:stored-xss-markdown
+    title: Rich-text/markdown content may permit stored XSS
+    severity: medium
+    confidence: medium
+    status: open
+    evidence_refs:
+      - ev:martor-sanitization
+    affected_refs:
+      - entity:feed-item
+      - entity:story
+      - component:feeds
+      - component:stories
+    recommended_action: Add tests asserting ALLOWED_URL_SCHEMES/ALLOWED_HTML_TAGS sanitization and BlockNote content are enforced on output paths.
+    mitigation_refs: []
+    test_refs:
+      - testplan:security-auth
+  - id: risk:story-description-dual-field
+    title: Story description dual field risks inconsistency/data loss
+    severity: medium
+    confidence: medium
+    status: open
+    evidence_refs:
+      - ev:story-model
+    affected_refs:
+      - entity:story
+      - component:stories
+      - issue:story-description-dual-field
+    recommended_action: Confirm which field is canonical post-migration, remove the legacy field, and add a consistency test across the migration boundary.
+    mitigation_refs: []
+    test_refs:
+      - testplan:correctness-invariants
+  - id: risk:workflows-stories-bidirectional
+    title: Bidirectional workflows<->stories coupling increases change risk
+    severity: medium
+    confidence: high
+    status: open
+    evidence_refs:
+      - ev:workflows-stories
+    affected_refs:
+      - component:workflows
+      - component:stories
+      - issue:workflows-stories-bidirectional
+    recommended_action: Restore a single dependency direction (stories depend on workflows only) via an interface/callback; add a contract test for story re-home on workflow/status deletion.
+    mitigation_refs: []
+    test_refs:
+      - testplan:architecture-gate
+      - testplan:correctness-invariants

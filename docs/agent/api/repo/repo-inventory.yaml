@@ -1,0 +1,511 @@
+schema_version: "1.0"
+artifact: repo_inventory
+artifact_id: repo:repo-inventory
+scope:
+  id: scope:repo
+  kind: repo
+  source: /home/zhengxiaohui/course/tenzu-back
+  docs_path: /home/zhengxiaohui/.pi/agent/workspaces/--home-zhengxiaohui-course-tenzu-back--/docs/agent/api
+status: current
+evidence_mode: observed
+last_validated: "2026-12-16T01:22:07Z"
+owners:
+  primary: null
+  source_of_truth: true
+depends_on:
+  artifacts: []
+  scopes:
+    - scope:repo
+  contracts: []
+evidence:
+  - id: ev:publiccode
+    kind: file
+    path: publiccode.yml
+    symbol: null
+    command: null
+    observation: Declares Tenzu as an open-source agile project-management tool (workspaces + kanban), AGPL-3.0-or-later, based on taiga-back, features list, org BIRU, depends on PostgreSQL >=15 and Redis >=7.1.
+    confidence: high
+  - id: ev:manage
+    kind: file
+    path: src/manage.py
+    symbol: main
+    command: null
+    observation: Django entry point defaulting DJANGO_SETTINGS_MODULE to configurations.settings.
+    confidence: high
+  - id: ev:settings
+    kind: file
+    path: src/configurations/settings.py
+    symbol: null
+    command: null
+    observation: INSTALLED_APPS, MIDDLEWARE, DATABASES (postgresql), ASGI/WSGI apps, ninja_jwt, allauth, channels, procrastinate, storage, logging, sentry_sdk.init.
+    confidence: high
+  - id: ev:conf-init
+    kind: file
+    path: src/configurations/conf/__init__.py
+    symbol: Settings
+    command: null
+    observation: pydantic-settings root Settings with TENZU_ env prefix and __ nested delimiter; submodules DB/EMAIL/EVENTS/IMAGES/NOTIFICATIONS/STORAGE/TASKQUEUE/TOKENS/ACCOUNT/LDAP/LOGS; EXTRA_DEPS extension hook.
+    confidence: high
+  - id: ev:api
+    kind: file
+    path: src/configurations/api.py
+    symbol: api
+    command: null
+    observation: Single NinjaAPI aggregating routers for projects, stories, workflows, workspaces, notifications, feeds, users, auth, system, storage, import_export.
+    confidence: high
+  - id: ev:urls
+    kind: file
+    path: src/configurations/urls.py
+    symbol: urlpatterns
+    command: null
+    observation: URL routing /api/v1, /_allauth/accounts, /admin, /martor; prod admin registry restriction.
+    confidence: high
+  - id: ev:asgi
+    kind: file
+    path: src/configurations/asgi.py
+    symbol: application
+    command: null
+    observation: ProtocolTypeRouter http + websocket (events.routing).
+    confidence: high
+  - id: ev:docker-compose
+    kind: file
+    path: buildrun/docker/docker-compose/dev-env/docker-compose.yml
+    symbol: null
+    command: null
+    observation: "Services: tenzu-back, tenzu-back-test, tenzu-worker, tenzu-db (postgres:17), tenzu-redis, caddy, tenzu-minio, tenzu-ldap (profile); healthchecks on db/redis."
+    confidence: high
+  - id: ev:dockerfile
+    kind: file
+    path: buildrun/docker/tenzu/Dockerfile
+    symbol: null
+    command: null
+    observation: Multi-stage python:3.14-slim image; uv pip sync of devel.txt/prod.txt; production runs as non-root default-user; node runtime for scripts.
+    confidence: high
+  - id: ev:taskfile
+    kind: file
+    path: buildrun/docker/docker-compose/dev-env/Taskfile.yml
+    symbol: null
+    command: null
+    observation: go-task tasks (up, build, test, migrate, shell, bash, logs, init-app, init-data, reload-all-data, reset-db, compile-dep, update-dep, ldap, manage, collectstatic).
+    confidence: high
+  - id: ev:requirements
+    kind: file
+    path: buildrun/docker/tenzu/requirements/commons.in
+    symbol: null
+    command: null
+    observation: Dependency inventory (django-ninja, pydantic, orjson, channels, channels_redis, procrastinate, django-allauth, django-auth-ldap, django-storages, sentry-sdk, easy-thumbnails, pycrdt-websocket, granian/gunicorn/uvicorn).
+    confidence: high
+  - id: ev:devel-requirements
+    kind: file
+    path: buildrun/docker/tenzu/requirements/devel.in
+    symbol: null
+    command: null
+    observation: "Test/dev deps: pytest, pytest-django, pytest-asyncio, pytest-xdist, pytest-rerunfailures, factory-boy, freezegun, mypy, django-stubs, daphne, django-watchfiles."
+    confidence: high
+  - id: ev:pytest
+    kind: file
+    path: src/pytest.ini
+    symbol: null
+    command: null
+    observation: "pytest config: addopts -vvv --reuse-db --create-db --ignore=tests/integration --ignore=tests/unit --ds=tests.settings_test -n logical; asyncio auto mode; testpaths tests."
+    confidence: high
+  - id: ev:mypy
+    kind: file
+    path: .mypy.ini
+    symbol: null
+    command: null
+    observation: Strict mypy config (disallow untyped defs/calls, strict_optional) with pydantic and django-stubs plugins.
+    confidence: high
+  - id: ev:precommit
+    kind: file
+    path: .pre-commit-config.yaml
+    symbol: null
+    command: null
+    observation: "pre-commit hooks: trailing-whitespace, end-of-file-fixer, ruff (isort + ruff-format), insert-license."
+    confidence: high
+  - id: ev:env
+    kind: file
+    path: buildrun/docker/tenzu/dev.env
+    symbol: null
+    command: null
+    observation: "Dev env surface: TENZU_DEBUG, SECRET_KEY, TOKENS signing key/lifetimes, BACKEND/FRONTEND URL, EXTRA_CORS, DB, LDAP (lax), SOCIALAPPS_PROVIDERS, EMAIL, EVENTS REDIS, S3/MinIO storage, LOGS."
+    confidence: high
+  - id: ev:management-commands
+    kind: directory
+    path: src
+    symbol: null
+    command: null
+    observation: "Custom management commands: load_sampledata, list_languages, makeallmessages, email_list, email_render, create_release_feeditem, flushexpiredtokens, export_users_stats."
+    confidence: high
+
+unknowns:
+  - id: unknown:tokens-tasks-module
+    description: conf/tasksqueue.py TASKS_MODULES_PATHS references "tokens.tasks" but no src/tokens package exists (only users/tokens.py, memberships/tokens.py, ninja_jwt/tokens.py); may be a dangling module path.
+    confidence: medium
+  - id: unknown:ruff-config
+    description: No pyproject.toml/ruff.toml found; ruff is configured only via pre-commit args (--select=I isort + ruff-format), so lint/format defaults are implicit.
+    confidence: high
+
+notes: >-
+  Inventory reconstructed from direct repo observation (Pass 1). Command index below covers the operational surface; per-command
+  run status and blockers live in repo:validation-baseline.
+
+project:
+  name: tenzu-back
+  display_name: Tenzu
+  description: >-
+    Backend for Tenzu, an open-source lightweight project-management tool for agile teams, providing workspaces and
+    kanban boards with custom workflows/statuses.
+  license: AGPL-3.0-or-later
+  repo_url: https://github.com/BIRU-Scop/tenzu-back
+  is_based_on: https://github.com/taigaio/taiga-back
+  language: Python
+  framework: Django + Django-Ninja (async)
+  platforms:
+    - web
+
+directories:
+  - path: src
+    purpose: Python source root (Django project + apps).
+  - path: src/configurations
+    purpose: Django project settings (pydantic-settings), conf submodules, urls, asgi/wsgi.
+  - path: src/base
+    purpose: "Shared framework: abstract model mixins, repositories helpers, OCC, pagination, serializers, sampledata."
+  - path: src/commons
+    purpose: Shared utilities, i18n, storage (TUS upload), API exceptions/parsers/renderers, validators.
+  - path: src/permissions
+    purpose: Shared permission choices and validators.
+  - path: src/auth
+    purpose: Auth backends (email/username, LDAP), allauth adapters, social auth providers/router.
+  - path: src/ninja_jwt
+    purpose: Vendored JWT auth (tokens, token blacklist, async auth).
+  - path: src/events
+    purpose: Django Channels WebSocket consumers, event manager, routing, correlation-id middleware.
+  - path: src/tasksqueue
+    purpose: Procrastinate worker integration and per-job memory middleware.
+  - path: src/users
+    purpose: User accounts and profile API/services.
+  - path: src/workspaces
+    purpose: Workspaces plus memberships and invitations sub-apps.
+  - path: src/projects
+    purpose: Projects, memberships, invitations, and project references.
+  - path: src/workflows
+    purpose: Workflows and workflow statuses.
+  - path: src/stories
+    purpose: Stories plus assignments, comments, attachments, tags sub-apps.
+  - path: src/comments
+    purpose: Story comments.
+  - path: src/attachments
+    purpose: Story attachments.
+  - path: src/feeds
+    purpose: Activity feed items.
+  - path: src/notifications
+    purpose: In-app notifications and notification tasks.
+  - path: src/emails
+    purpose: Email templates (generated from MJML) and sending.
+  - path: src/import_export
+    purpose: Project import/export (async).
+  - path: src/system
+    purpose: System/healthcheck endpoints.
+  - path: src/tests
+    purpose: Test suite (unit, integration, per-app tests).
+  - path: src/locale
+    purpose: Translation catalogs (en_US, es_ES, fr_FR).
+  - path: src/mjml
+    purpose: MJML email template sources and build scripts.
+  - path: src/scripts
+    purpose: Node scripts (blocknote conversion).
+  - path: buildrun
+    purpose: Docker build/run assets (Dockerfile, compose, caddy, ldap, requirements, env files).
+  - path: .github
+    purpose: GitHub workflows (docker-image publish) and issue/PR templates.
+
+entry_points:
+  - id: entry:manage-py
+    kind: cli
+    path: src/manage.py
+    description: Django management CLI entry point.
+  - id: entry:asgi
+    kind: server
+    path: src/configurations/asgi.py
+    description: "ASGI application (ProtocolTypeRouter: http + websocket)."
+  - id: entry:wsgi
+    kind: server
+    path: src/configurations/wsgi.py
+    description: WSGI application.
+  - id: entry:urls
+    kind: routing
+    path: src/configurations/urls.py
+    description: Root URLconf.
+  - id: entry:ninja-api
+    kind: api
+    path: src/configurations/api.py
+    description: Django-Ninja API instance (routers aggregation).
+  - id: entry:websocket-routing
+    kind: routing
+    path: src/events/routing.py
+    description: WebSocket URL patterns (/events/, /collaboration/<project_id>/<story_ref>).
+
+commands:
+  - id: command:manage
+    name: manage.py
+    command: python manage.py <subcommand>
+    cwd: src
+    purpose: Django management CLI (migrate, makemigrations, collectstatic, shell_plus, compilemessages, check, runserver).
+    runs_in: docker
+  - id: command:manage-check
+    name: Django system check
+    command: python manage.py check
+    cwd: src
+    purpose: Run Django system checks.
+    runs_in: docker
+  - id: command:manage-migrate
+    name: migrate
+    command: python manage.py migrate
+    cwd: src
+    purpose: Apply database migrations.
+    runs_in: docker
+  - id: command:manage-collectstatic
+    name: collectstatic
+    command: python manage.py collectstatic --noinput
+    cwd: src
+    purpose: Collect static files.
+    runs_in: docker
+  - id: command:manage-load-sampledata
+    name: load_sampledata
+    command: python manage.py load_sampledata
+    cwd: src
+    purpose: Load demo/test sample data.
+    runs_in: docker
+  - id: command:manage-flushexpiredtokens
+    name: flushexpiredtokens
+    command: python manage.py flushexpiredtokens
+    cwd: src
+    purpose: Remove expired JWT tokens from blacklist.
+    runs_in: docker
+  - id: command:pytest
+    name: pytest
+    command: pytest
+    cwd: src
+    purpose: Run the test suite (unit + integration; integration/unit dirs ignored via addopts).
+    runs_in: docker
+  - id: command:task-build
+    name: task build
+    command: task build
+    cwd: buildrun/docker/docker-compose/dev-env
+    purpose: Build docker compose images.
+    runs_in: host
+  - id: command:task-up
+    name: task up
+    command: task up
+    cwd: buildrun/docker/docker-compose/dev-env
+    purpose: Start the full dev stack.
+    runs_in: host
+  - id: command:task-test
+    name: task test
+    command: task test
+    cwd: buildrun/docker/docker-compose/dev-env
+    purpose: Run pytest inside the container.
+    runs_in: host
+  - id: command:task-shell
+    name: task shell
+    command: task shell
+    cwd: buildrun/docker/docker-compose/dev-env
+    purpose: Open django shell_plus in container.
+    runs_in: host
+  - id: command:task-migrate
+    name: task migrate
+    command: task migrate
+    cwd: buildrun/docker/docker-compose/dev-env
+    purpose: Run migrate in container.
+    runs_in: host
+  - id: command:task-init-app
+    name: task init-app
+    command: task init-app
+    cwd: buildrun/docker/docker-compose/dev-env
+    purpose: Build, start, reload data, compile messages.
+    runs_in: host
+  - id: command:task-init-data
+    name: task init-data
+    command: task init-data
+    cwd: buildrun/docker/docker-compose/dev-env
+    purpose: Load fixtures + sample data.
+    runs_in: host
+  - id: command:task-reload-all-data
+    name: task reload-all-data
+    command: task reload-all-data
+    cwd: buildrun/docker/docker-compose/dev-env
+    purpose: Reset DB, reload data, copy schema for frontend E2E.
+    runs_in: host
+  - id: command:task-reset-db
+    name: task reset-db
+    command: task reset-db
+    cwd: buildrun/docker/docker-compose/dev-env
+    purpose: Drop/recreate DB, clear MinIO bucket, migrate.
+    runs_in: host
+  - id: command:task-compile-dep
+    name: task compile-dep
+    command: task compile-dep
+    cwd: buildrun/docker/docker-compose/dev-env
+    purpose: Compile requirements .txt from .in (uv pip compile in container).
+    runs_in: host
+  - id: command:task-logs
+    name: task logs
+    command: task logs
+    cwd: buildrun/docker/docker-compose/dev-env
+    purpose: Follow container logs.
+    runs_in: host
+  - id: command:ruff
+    name: ruff
+    command: ruff check --select=I
+    cwd: src
+    purpose: Lint/import sorting.
+    runs_in: host
+  - id: command:ruff-format
+    name: ruff-format
+    command: ruff format
+    cwd: src
+    purpose: Format Python code.
+    runs_in: host
+  - id: command:mypy
+    name: mypy
+    command: mypy
+    cwd: src
+    purpose: Static type checking (config .mypy.ini).
+    runs_in: host
+  - id: command:pre-commit
+    name: pre-commit
+    command: pre-commit run --all-files
+    cwd: .
+    purpose: Run pre-commit hooks (whitespace, ruff, license).
+    runs_in: host
+  - id: command:uv-pip-compile
+    name: uv pip compile
+    command: uv pip compile --output-file requirements/devel.txt requirements/devel.in
+    cwd: buildrun/docker/tenzu
+    purpose: Compile devel requirements (also prod.in -> prod.txt).
+    runs_in: docker
+  - id: command:npm-emails
+    name: npm run emails
+    command: npm run emails
+    cwd: src/mjml
+    purpose: Compile MJML templates into src/emails/templates.
+    runs_in: docker
+
+external_boundaries:
+  - id: boundary:postgresql
+    kind: database
+    target: postgres:17 (dev); PostgreSQL >=15 required
+    usage: Primary relational store via Django ORM (psycopg).
+  - id: boundary:redis
+    kind: pubsub
+    target: redis (dev image redis:7.2); Redis >=7.1 required
+    usage: Django Channels layer backend (channels_redis) for realtime events.
+  - id: boundary:s3
+    kind: object-storage
+    target: MinIO (dev); any S3 endpoint (django-storages) in prod
+    usage: File/attachment storage and TUS resumable uploads; thumbnails via easy-thumbnails.
+  - id: boundary:email
+    kind: email
+    target: SMTP server (or file/console backends in dev)
+    usage: Transactional emails via django MAILERS backend.
+  - id: boundary:sentry
+    kind: error-tracking
+    target: Sentry DSN (env)
+    usage: Exception capture and traces (sentry_sdk).
+  - id: boundary:ldap
+    kind: identity
+    target: LDAP server (optional; openldap in dev profile)
+    usage: Optional directory authentication via django-auth-ldap.
+  - id: boundary:social-auth
+    kind: identity
+    target: GitLab/Google/GitHub OAuth providers (allauth)
+    usage: Headless social login.
+  - id: boundary:frontend
+    kind: app
+    target: Tenzu frontend (dev at :4200, Angular)
+    usage: SPA consumer of the REST API and WebSocket events.
+  - id: boundary:caddy
+    kind: proxy
+    target: Caddy reverse proxy
+    usage: TLS termination and reverse proxy for /static, /api, /_allauth, /admin, /martor, /events, /collaboration.
+
+configs:
+  - id: config:settings
+    path: src/configurations/settings.py
+    purpose: Django settings assembly.
+  - id: config:conf-root
+    path: src/configurations/conf/__init__.py
+    purpose: pydantic-settings root Settings and env mapping.
+  - id: config:conf-auth
+    path: src/configurations/conf/auth.py
+    purpose: Tokens, Account, LDAP settings.
+  - id: config:conf-emails
+    path: src/configurations/conf/emails.py
+    purpose: Email backend settings.
+  - id: config:conf-events
+    path: src/configurations/conf/events.py
+    purpose: PubSub backend (memory/redis) settings.
+  - id: config:conf-images
+    path: src/configurations/conf/images.py
+    purpose: Thumbnail aliases and image validation.
+  - id: config:conf-logs
+    path: src/configurations/conf/logs.py
+    purpose: Log levels/handlers/formats.
+  - id: config:conf-notifications
+    path: src/configurations/conf/notifications.py
+    purpose: Notification cleanup cron settings.
+  - id: config:conf-storage
+    path: src/configurations/conf/storage.py
+    purpose: Storage backend and TUS upload settings.
+  - id: config:conf-tasksqueue
+    path: src/configurations/conf/tasksqueue.py
+    purpose: Procrastinate tasks modules registry.
+  - id: config:dev-settings
+    path: src/configurations/dev.py
+    purpose: Dev settings (adds django_watchfiles).
+  - id: config:test-settings
+    path: src/tests/settings_test.py
+    purpose: Test settings (used via pytest --ds).
+  - id: config:env-dev
+    path: buildrun/docker/tenzu/dev.env
+    purpose: Versioned dev environment values.
+  - id: config:env-secrets-sample
+    path: buildrun/docker/tenzu/secrets_sample.env
+    purpose: Template for unversioned secrets.env.
+  - id: config:caddy-env-sample
+    path: buildrun/docker/caddy/caddy_sample.env
+    purpose: Template for Caddy OVH DNS challenge env.
+  - id: config:docker-compose
+    path: buildrun/docker/docker-compose/dev-env/docker-compose.yml
+    purpose: Dev service topology.
+  - id: config:dockerfile
+    path: buildrun/docker/tenzu/Dockerfile
+    purpose: Multi-stage image build.
+  - id: config:taskfile
+    path: buildrun/docker/docker-compose/dev-env/Taskfile.yml
+    purpose: go-task command wrappers.
+  - id: config:caddyfile
+    path: buildrun/docker/caddy/Caddyfile
+    purpose: Reverse proxy/TLS config.
+  - id: config:gitlab-ci
+    path: .gitlab-ci.yml
+    purpose: GitLab CI/CD pipeline (build/test/release/deploy/mirror).
+  - id: config:github-workflow
+    path: .github/workflows/docker-image.yml
+    purpose: GitHub Actions image publish + SBOM.
+  - id: config:requirements
+    path: buildrun/docker/tenzu/requirements
+    purpose: Dependency specs (commons.in, devel.in, prod.in + compiled .txt).
+  - id: config:pytest
+    path: src/pytest.ini
+    purpose: pytest configuration.
+  - id: config:coverage
+    path: src/.coveragerc
+    purpose: coverage.py configuration.
+  - id: config:mypy
+    path: .mypy.ini
+    purpose: mypy strict typing configuration.
+  - id: config:pre-commit
+    path: .pre-commit-config.yaml
+    purpose: pre-commit hooks.

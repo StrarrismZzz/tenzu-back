@@ -1,0 +1,548 @@
+schema_version: "1.0"
+artifact: data_model
+artifact_id: repo:data-model
+scope:
+  id: scope:repo
+  kind: repo
+  source: /home/zhengxiaohui/course/tenzu-back
+  docs_path: /home/zhengxiaohui/.pi/agent/workspaces/--home-zhengxiaohui-course-tenzu-back--/docs/agent/api
+status: current
+evidence_mode: observed
+last_validated: "2026-12-02T11:32:44Z"
+owners:
+  primary: null
+  source_of_truth: true
+depends_on:
+  artifacts:
+    - repo:repo-inventory
+    - repo:architecture
+  scopes:
+    - scope:repo
+  contracts: []
+evidence:
+  - id: ev:base-model
+    kind: file
+    path: src/base/db/models/__init__.py
+    symbol: BaseDBModel
+    command: null
+    observation: BaseDBModel uses UUID primary key (uuid.uuid7 default), b64id property (urlsafe base64, no padding), BaseDBManager with fetch_mode FETCH_RAISE.
+    confidence: high
+  - id: ev:fields
+    kind: file
+    path: src/base/db/models/fields.py
+    symbol: null
+    command: null
+    observation: LowerEmailField/LowerCharField/LowerSlugField lower-case values on save (prep_value).
+    confidence: high
+  - id: ev:mixins
+    kind: file
+    path: src/base/db/models/mixins.py
+    symbol: null
+    command: null
+    observation: "Shared mixins: CreatedAt/By, ModifiedAt, DeletedAt/By, TitleUpdated, DescriptionUpdated (created_by/deleted_by FK SET_NULL)."
+    confidence: high
+  - id: ev:occ
+    kind: file
+    path: src/base/occ/repositories.py
+    symbol: update
+    command: null
+    observation: "Optimistic concurrency: version column incremented via F()+1; current_version checked only for protected_attrs."
+    confidence: high
+  - id: ev:users
+    kind: file
+    path: src/users/models.py
+    symbol: User
+    command: null
+    observation: User has unique lowercased username/email, is_active, accepted terms/privacy timestamps, lang, date_verification; Argon2 hashing in settings.
+    confidence: high
+  - id: ev:workspaces-projects
+    kind: file
+    path: src/projects/projects/models.py
+    symbol: Project
+    command: null
+    observation: Workspace/Project use name+color, logo FileField (obfuscated path), workspace FK CASCADE; Project.save creates per-project reference sequence; ProjectTemplate JSONField roles/workflows.
+    confidence: high
+  - id: ev:references
+    kind: file
+    path: src/projects/references/__init__.py
+    symbol: get_new_project_reference_id
+    command: null
+    observation: Per-project Postgres sequence (project_references_<hex>) assigns Story/ref; (project, ref) unique constraint.
+    confidence: high
+  - id: ev:workflows
+    kind: file
+    path: src/workflows/models.py
+    symbol: Workflow
+    command: null
+    observation: Workflow (project, slug) unique; WorkflowStatus ordered; both OrderedMixin; slug synced from name on save.
+    confidence: high
+  - id: ev:stories
+    kind: file
+    path: src/stories/stories/models.py
+    symbol: Story
+    command: null
+    observation: Story has ref (BigInt), version (OCC), order, title, description + description_binary (BinaryField for blocknote), project/workflow/status FK CASCADE, assignees/tags through tables.
+    confidence: high
+  - id: ev:memberships
+    kind: file
+    path: src/memberships/models.py
+    symbol: Role
+    command: null
+    observation: Role/Membership/Invitation generated via metaclass per reference model (workspace/project); permissions ArrayField; unique (ref,user) membership, (ref,email) invitation; role FK RESTRICT.
+    confidence: high
+  - id: ev:notifications
+    kind: file
+    path: src/notifications/models.py
+    symbol: Notification
+    command: null
+    observation: Notification has type, owner FK CASCADE, read_at, content JSONField (DjangoJSONEncoder); indexed on owner and (owner, read_at).
+    confidence: high
+  - id: ev:storage
+    kind: file
+    path: src/commons/storage/models.py
+    symbol: StoragedObject
+    command: null
+    observation: StoragedObject soft-deleted (deleted_at) with obfuscated file path; TusUpload tracks offset/total_size/completion_hook/S3 multipart metadata; cleanup crons in conf/storage.py (90d deleted, 48h TUS).
+    confidence: high
+  - id: ev:comments-attachments
+    kind: file
+    path: src/comments/models.py
+    symbol: Comment
+    command: null
+    observation: Comment and Attachment use GenericForeignKey (content_type + object_id, indexed); Comment soft-deleted (DeletedMetaInfoMixin); Attachment.storaged_object FK RESTRICT.
+    confidence: high
+  - id: ev:feeds
+    kind: file
+    path: src/feeds/models.py
+    symbol: FeedItem
+    command: null
+    observation: FeedItem has type (maintenance/release/call_to_action), status (scheduled/active/expired), active_period DateTimeRangeField with ExclusionConstraint.
+    confidence: high
+  - id: ev:tags-assignments
+    kind: file
+    path: src/stories/tags/models.py
+    symbol: StoryTag
+    command: null
+    observation: StoryTag unique on (project, lower(label)) + color check constraint; StoryAssignment unique on (story, user).
+    confidence: high
+  - id: ev:serializers
+    kind: file
+    path: src/base/serializers/__init__.py
+    symbol: BaseSchema
+    command: null
+    observation: API schemas use pydantic alias_generator=to_camel (camelCase output), from_attributes; IDs serialize as UUIDB64 (urlsafe base64).
+    confidence: high
+  - id: ev:events
+    kind: file
+    path: src/events/events.py
+    symbol: Event
+    command: null
+    observation: Event payload {type, content, correlation_id} serialized by_alias (camelCase) via model_dump.
+    confidence: high
+  - id: ev:tokens
+    kind: file
+    path: src/ninja_jwt/token_blacklist/models.py
+    symbol: OutstandingToken
+    command: null
+    observation: OutstandingToken/BlacklistedToken track JWT token strings, user, expires_at; flushexpiredtokens command purges expired.
+    confidence: high
+
+unknowns:
+  - id: unknown:gdpr-docs
+    description: No GDPR/data-processing/privacy docs found in repo; compliance posture beyond license and PII field handling is unknown.
+    confidence: medium
+  - id: unknown:log-pii
+    description: Whether request logs retain user identifiers/IPs is not fully determined (logging config focuses on level/handler, not PII redaction).
+    confidence: medium
+  - id: unknown:description-binary-migration
+    description: Story has both description (TextField) and description_binary (BinaryField); migration path and which is canonical post-migration is not fully resolved.
+    confidence: medium
+
+notes: >-
+  Trust boundaries and sensitive-data handling steps are owned by data-flow.yaml (later pass); this artifact records data
+  classification, retention, and compliance implications so flow/risk artifacts can reference them. Entity list is
+  model-derived; field lists are representative, not exhaustive.
+
+entities:
+  - id: entity:user
+    name: User
+    model_path: users.models.User
+    table: users_user
+    key_fields:
+      - username (unique, lowercase)
+      - email (unique, lowercase)
+      - full_name
+      - is_active / is_superuser
+      - accepted_terms_of_service / accepted_privacy_policy
+      - lang
+      - date_verification
+      - password (Argon2/PBKDF2 hashed)
+    relationships:
+      - workspace_memberships
+      - project_memberships
+      - notifications (owner, CASCADE)
+      - invitations (invited_by SET_NULL)
+    data_classification: pii
+    retention_class: permanent
+    lifecycle: lifecycle:user
+  - id: entity:workspace
+    name: Workspace
+    model_path: workspaces.workspaces.models.Workspace
+    table: workspaces_workspace
+    key_fields:
+      - name
+      - color
+    relationships:
+      - members (through WorkspaceMembership)
+      - projects (CASCADE)
+    data_classification: metadata
+    retention_class: cascade
+    lifecycle: lifecycle:workspace-project
+  - id: entity:project
+    name: Project
+    model_path: projects.projects.models.Project
+    table: projects_project
+    key_fields:
+      - name
+      - description
+      - color
+      - logo (FileField, obfuscated path)
+      - workspace FK (CASCADE)
+    relationships:
+      - workflows (CASCADE)
+      - stories (CASCADE)
+      - members (through ProjectMembership)
+      - roles / invitations
+    data_classification: metadata
+    retention_class: cascade
+    lifecycle: lifecycle:workspace-project
+  - id: entity:project-template
+    name: ProjectTemplate
+    model_path: projects.projects.models.ProjectTemplate
+    table: projects_projecttemplate
+    key_fields:
+      - name
+      - slug (unique)
+      - roles / workflows / workflow_statuses (JSONField)
+    relationships: []
+    data_classification: metadata
+    retention_class: permanent
+    lifecycle: null
+  - id: entity:workflow
+    name: Workflow
+    model_path: workflows.models.Workflow
+    table: workflows_workflow
+    key_fields:
+      - name
+      - slug (unique per project)
+      - order
+      - project FK (CASCADE)
+    relationships:
+      - statuses (CASCADE)
+      - stories (CASCADE)
+    data_classification: metadata
+    retention_class: cascade
+    lifecycle: lifecycle:workflow-status
+  - id: entity:workflow-status
+    name: WorkflowStatus
+    model_path: workflows.models.WorkflowStatus
+    table: workflows_workflowstatus
+    key_fields:
+      - name
+      - color
+      - order
+      - workflow FK (CASCADE)
+    relationships:
+      - stories (CASCADE)
+    data_classification: metadata
+    retention_class: cascade
+    lifecycle: lifecycle:workflow-status
+  - id: entity:story
+    name: Story
+    model_path: stories.stories.models.Story
+    table: stories_story
+    key_fields:
+      - ref (BigInt, unique per project)
+      - version (OCC)
+      - order
+      - title
+      - description / description_binary
+      - project / workflow / status FK (CASCADE)
+    relationships:
+      - assignees (through StoryAssignment)
+      - tags (through StoryTagAssignment)
+      - comments / attachments (generic)
+    data_classification: user-content
+    retention_class: cascade
+    lifecycle: lifecycle:story
+  - id: entity:story-assignment
+    name: StoryAssignment
+    model_path: stories.assignments.models.StoryAssignment
+    table: stories_storyassignment
+    key_fields:
+      - story FK (CASCADE)
+      - user FK (CASCADE)
+      - unique (story, user)
+    relationships: []
+    data_classification: metadata
+    retention_class: cascade
+    lifecycle: null
+  - id: entity:story-tag
+    name: StoryTag
+    model_path: stories.tags.models.StoryTag
+    table: stories_storytag
+    key_fields:
+      - label (unique per project, case-insensitive)
+      - color (1..NUM_COLORS)
+      - project FK (CASCADE)
+    relationships:
+      - stories (through StoryTagAssignment)
+    data_classification: metadata
+    retention_class: cascade
+    lifecycle: null
+  - id: entity:comment
+    name: Comment
+    model_path: comments.models.Comment
+    table: comments_comment
+    key_fields:
+      - text
+      - object_content_type + object_id (GenericForeignKey)
+      - created_by / deleted_by (SET_NULL)
+      - deleted_at (soft delete)
+    relationships:
+      - content_object
+    data_classification: user-content
+    retention_class: soft-delete
+    lifecycle: lifecycle:comment
+  - id: entity:attachment
+    name: Attachment
+    model_path: attachments.models.Attachment
+    table: attachments_attachment
+    key_fields:
+      - storaged_object FK (RESTRICT)
+      - name / content_type / size
+      - object_content_type + object_id (GenericForeignKey)
+    relationships:
+      - storaged_object
+      - content_object
+    data_classification: user-content
+    retention_class: cascade
+    lifecycle: null
+  - id: entity:storaged-object
+    name: StoragedObject
+    model_path: commons.storage.models.StoragedObject
+    table: storage_storagedobject
+    key_fields:
+      - file (FileField, obfuscated path)
+      - created_at
+      - deleted_at (soft delete)
+    relationships:
+      - attachments (RESTRICT)
+    data_classification: user-content
+    retention_class: soft-delete-90d
+    lifecycle: lifecycle:storaged-object
+  - id: entity:tus-upload
+    name: TusUpload
+    model_path: commons.storage.models.TusUpload
+    table: storage_tusupload
+    key_fields:
+      - file
+      - offset / total_size
+      - completion_hook + parameters
+      - pending_upload_data (S3 multipart)
+    relationships: []
+    data_classification: user-content
+    retention_class: expire-48h
+    lifecycle: lifecycle:tus-upload
+  - id: entity:notification
+    name: Notification
+    model_path: notifications.models.Notification
+    table: notifications_notification
+    key_fields:
+      - type
+      - owner FK (CASCADE)
+      - read_at
+      - content (JSONField)
+    relationships:
+      - owner
+    data_classification: user-content
+    retention_class: ephemeral-120min
+    lifecycle: lifecycle:notification
+  - id: entity:feed-item
+    name: FeedItem
+    model_path: feeds.models.FeedItem
+    table: feeds_feeditem
+    key_fields:
+      - title / content / type
+      - action_title / action_url
+      - status (scheduled/active/expired)
+      - active_period (DateTimeRangeField)
+    relationships: []
+    data_classification: public
+    retention_class: permanent
+    lifecycle: lifecycle:feed-item
+  - id: entity:role
+    name: Role (Workspace/Project)
+    model_path: memberships.models.Role
+    table: workspaces_memberships_workspacerole / projects_memberships_projectrole
+    key_fields:
+      - name / slug (unique per reference)
+      - permissions (ArrayField)
+      - order
+      - is_owner / editable
+    relationships:
+      - memberships (role FK RESTRICT)
+    data_classification: metadata
+    retention_class: permanent
+    lifecycle: null
+  - id: entity:membership
+    name: Membership (Workspace/Project)
+    model_path: memberships.models.Membership
+    table: workspaces_memberships_workspacemembership / projects_memberships_projectmembership
+    key_fields:
+      - user FK (CASCADE)
+      - role FK (RESTRICT)
+      - reference FK (CASCADE)
+      - unique (reference, user)
+    relationships: []
+    data_classification: metadata
+    retention_class: cascade
+    lifecycle: null
+  - id: entity:invitation
+    name: Invitation (Workspace/Project)
+    model_path: memberships.models.Invitation
+    table: workspaces_invitations_workspaceinvitation / projects_invitations_projectinvitation
+    key_fields:
+      - email (unique per reference)
+      - status (pending/accepted/revoked)
+      - invited_by / resent_at / revoked_at / revoked_by
+      - num_emails_sent
+    relationships:
+      - role FK (RESTRICT)
+    data_classification: pii
+    retention_class: permanent
+    lifecycle: lifecycle:invitation
+  - id: entity:jwt-token
+    name: JWT Token (Outstanding/Blacklisted)
+    model_path: ninja_jwt.token_blacklist.models.OutstandingToken
+    table: ninja_jwt_token_blacklist_outstandingtoken / blacklistedtoken
+    key_fields:
+      - token (text)
+      - user FK
+      - expires_at
+      - blacklisted (OneToOne)
+    relationships:
+      - user
+    data_classification: credential
+    retention_class: token-rotation
+    lifecycle: lifecycle:jwt-token
+  - id: entity:project-reference-sequence
+    name: ProjectReferenceSequence
+    model_path: projects.references (Postgres sequence, not a Django model)
+    table: project_references_<hex>
+    key_fields:
+      - next value per project
+    relationships:
+      - project (1:1)
+    data_classification: metadata
+    retention_class: cascade
+    lifecycle: null
+
+lifecycles:
+  - id: lifecycle:user
+    name: user
+    description: >-
+      Created inactive (is_active False); verified via email (date_verification); terms/privacy acceptance timestamps
+      recorded; cleanup cron CLEAN_EXPIRED_USERS_CRON purges expired/unverified users.
+  - id: lifecycle:workspace-project
+    name: workspace-project
+    description: Created with name/color; project cascade-deleted with its workspace; no soft delete.
+  - id: lifecycle:workflow-status
+    name: workflow-status
+    description: Ordered entities; slug synced from name on save; statuses cascade-deleted with workflow/project.
+  - id: lifecycle:story
+    name: story
+    description: >-
+      Created with ref from per-project sequence; status/order reassignable; OCC version increments on protected updates;
+      title/description update attribution tracked; cascade-deleted with project.
+  - id: lifecycle:comment
+    name: comment
+    description: Created by user; soft-deleted (deleted_by/deleted_at) rather than hard-deleted.
+  - id: lifecycle:storaged-object
+    name: storaged-object
+    description: >-
+      Created on upload; soft-deleted (deleted_at) when dereferenced; hard-purged after 90 days by
+      CLEAN_DELETED_STORAGE_OBJECTS_CRON.
+  - id: lifecycle:tus-upload
+    name: tus-upload
+    description: Created with total_size; offset advances per chunk; completion_hook fires on finish; expired after 48h (TUS_UPLOAD_EXPIRATION) and cleaned by cron.
+  - id: lifecycle:notification
+    name: notification
+    description: Created unread; read_at set on read; read notifications cleaned after 120 minutes (MINUTES_TO_STORE_READ_NOTIFICATIONS).
+  - id: lifecycle:feed-item
+    name: feed-item
+    description: Scheduled -> active -> expired via active_period range; ExclusionConstraint prevents overlapping active items.
+  - id: lifecycle:invitation
+    name: invitation
+    description: >-
+      Pending with resend tracking (num_emails_sent, resent_at); accepted or revoked (revoked_at/by); lifetime
+      GENERAL_INVITATION_LIFETIME (4 days).
+  - id: lifecycle:jwt-token
+    name: jwt-token
+    description: >-
+      Outstanding token issued at login; blacklisted on refresh rotation (ROTATE_REFRESH_TOKENS + BLACKLIST_AFTER_ROTATION);
+      expired tokens flushed via flushexpiredtokens command.
+
+serialized_formats:
+  - id: format:api-json
+    name: API JSON (Django-Ninja/pydantic)
+    description: camelCase keys (alias_generator=to_camel), UUIDs as UUIDB64 (urlsafe base64 without padding), rendered with ORJSONParser/ORJSONRenderer.
+  - id: format:event-json
+    name: Event JSON
+    description: Event {type, content, correlation_id} with by_alias (camelCase) via pydantic model_dump.
+  - id: format:jwt
+    name: JWT (HS512)
+    description: Access/refresh tokens signed HS512 with claims token_type, jti, user_id; encoded via PyJWT.
+  - id: format:blocknote-binary
+    name: Story description_binary
+    description: BinaryField holding BlockNote editor document; legacy description TextField retained.
+  - id: format:db-json
+    name: PostgreSQL JSON/JSONB
+    description: ProjectTemplate roles/workflows, Notification content, TusUpload completion parameters via DjangoJSONEncoder; Role permissions as ArrayField.
+  - id: format:db-uuid
+    name: UUID primary keys
+    description: uuid7 default, editable False; exposed externally as b64id.
+
+retention_notes:
+  - id: retention:deleted-storage
+    entity: entity:storaged-object
+    rule: Soft-deleted objects purged after 90 days (DAYS_TO_STORE_DELETED_STORAGED_OBJECTS).
+    evidence: src/configurations/conf/storage.py
+  - id: retention:tus-upload
+    entity: entity:tus-upload
+    rule: Unfinished TUS uploads expire after 48h (TUS_UPLOAD_EXPIRATION) via cron.
+    evidence: src/configurations/conf/storage.py
+  - id: retention:read-notifications
+    entity: entity:notification
+    rule: Read notifications removed after 120 minutes (MINUTES_TO_STORE_READ_NOTIFICATIONS).
+    evidence: src/configurations/conf/notifications.py
+  - id: retention:jwt-tokens
+    entity: entity:jwt-token
+    rule: Expired tokens flushed by flushexpiredtokens (CLEAN_EXPIRED_TOKENS_CRON daily).
+    evidence: src/ninja_jwt/token_blacklist/management/commands/flushexpiredtokens.py
+  - id: retention:expired-users
+    entity: entity:user
+    rule: Expired/unverified users cleaned by CLEAN_EXPIRED_USERS_CRON (daily).
+    evidence: src/configurations/conf/__init__.py
+
+compliance_notes:
+  - id: compliance:license
+    description: AGPL-3.0-or-later (publiccode.yml); fork of taiga-back (AGPL).
+  - id: compliance:pii
+    description: User email/full_name are PII; usernames/emails lowercased and unique; passwords hashed (Argon2 default).
+  - id: compliance:social-ldap
+    description: Social/LDAP auth linkage and per-provider secrets are env-configured; no provider secrets stored in models.
+  - id: compliance:trust-boundary-forward-ref
+    description: API->service->repository->DB and WebSocket->permission checks define trust boundaries to be detailed in data-flow.yaml; attachment/comment generic content objects must have a project context for authorization.
+  - id: compliance:no-gdpr-docs
+    description: No GDPR/DPA/retention policy documents observed in repo (unknown).

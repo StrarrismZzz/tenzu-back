@@ -1,0 +1,389 @@
+schema_version: "1.0"
+artifact: invariants
+artifact_id: repo:invariants
+scope:
+  id: scope:repo
+  kind: repo
+  source: /home/zhengxiaohui/course/tenzu-back
+  docs_path: /home/zhengxiaohui/.pi/agent/workspaces/--home-zhengxiaohui-course-tenzu-back--/docs/agent/api
+status: current
+evidence_mode: observed
+last_validated: "2026-12-02T11:32:44Z"
+owners:
+  primary: null
+  source_of_truth: true
+depends_on:
+  artifacts:
+    - repo:repo-inventory
+    - repo:architecture
+    - repo:data-model
+  scopes:
+    - scope:repo
+  contracts: []
+evidence:
+  - id: ev:base-model
+    kind: file
+    path: src/base/db/models/__init__.py
+    symbol: BaseDBModel
+    command: null
+    observation: UUID pk (uuid7) + b64id; BaseDBManager fetch_mode FETCH_RAISE.
+    confidence: high
+  - id: ev:fields
+    kind: file
+    path: src/base/db/models/fields.py
+    symbol: null
+    command: null
+    observation: LowerEmailField/LowerCharField/LowerSlugField enforce lower-casing on prep_value.
+    confidence: high
+  - id: ev:occ
+    kind: file
+    path: src/base/occ/repositories.py
+    symbol: update
+    command: null
+    observation: OCC version increment and current_version check for protected attributes.
+    confidence: high
+  - id: ev:references
+    kind: file
+    path: src/projects/references/__init__.py
+    symbol: create_project_references_sequence
+    command: null
+    observation: Per-project Postgres sequence and (project, ref) unique constraint.
+    confidence: high
+  - id: ev:workflows
+    kind: file
+    path: src/workflows/models.py
+    symbol: Workflow.Meta
+    command: null
+    observation: UniqueConstraint (project, slug) and slug sync on save.
+    confidence: high
+  - id: ev:stories
+    kind: file
+    path: src/stories/stories/models.py
+    symbol: Story.Meta
+    command: null
+    observation: Story constraints from ProjectReferenceMixin (unique project+ref) and VersionedMixin.
+    confidence: high
+  - id: ev:memberships
+    kind: file
+    path: src/memberships/models.py
+    symbol: MembershipBase
+    command: null
+    observation: Unique (reference, user) membership; role FK on_delete RESTRICT; invitation unique (reference, email).
+    confidence: high
+  - id: ev:tags
+    kind: file
+    path: src/stories/tags/models.py
+    symbol: StoryTag.Meta
+    command: null
+    observation: UniqueConstraint (project, Lower(label)) + color check constraint.
+    confidence: high
+  - id: ev:assignments
+    kind: file
+    path: src/stories/assignments/models.py
+    symbol: StoryAssignment.Meta
+    command: null
+    observation: Unique (story, user) assignment.
+    confidence: high
+  - id: ev:ordering
+    kind: file
+    path: src/commons/utils/ordering.py
+    symbol: calculate_offset
+    command: null
+    observation: OrderedMixin order BigInteger DEFAULT_ORDER_OFFSET=100; reorder offsets computed from neighbors.
+    confidence: high
+  - id: ev:storage
+    kind: file
+    path: src/commons/storage/models.py
+    symbol: StoragedObject.Meta
+    command: null
+    observation: Soft delete (deleted_at) and indexed cleanup; attachment FK RESTRICT prevents deleting referenced storage.
+    confidence: high
+  - id: ev:feeds
+    kind: file
+    path: src/feeds/models.py
+    symbol: FeedItem.Meta
+    command: null
+    observation: DateTimeRangeField active_period with ExclusionConstraint preventing overlapping active feed items.
+    confidence: high
+  - id: ev:jwt
+    kind: file
+    path: src/configurations/settings.py
+    symbol: NINJA_JWT
+    command: null
+    observation: ROTATE_REFRESH_TOKENS=True and BLACKLIST_AFTER_ROTATION=True.
+    confidence: high
+  - id: ev:slug
+    kind: file
+    path: src/commons/utils/slug.py
+    symbol: sync_slug_on_save
+    command: null
+    observation: slug synced from name on save with uniqueness handling.
+    confidence: high
+  - id: ev:generic-fk
+    kind: file
+    path: src/comments/models.py
+    symbol: Comment.Meta
+    command: null
+    observation: Comment/Attachment use GenericForeignKey with indexed (object_content_type, object_id).
+    confidence: high
+
+  - id: ev:notifications
+    kind: file
+    path: src/configurations/conf/notifications.py
+    symbol: null
+    command: null
+    observation: Read notifications are removed after 120 minutes via scheduled cleanup.
+    confidence: high
+unknowns:
+  - id: unknown:db-level-checks
+    description: Which invariants are enforced at DB (constraints) vs application level was inferred per-model; not exhaustively verified against every migration.
+    confidence: low
+  - id: unknown:fetch-mode-raise
+    description: fetch_mode FETCH_RAISE behavior (raise on missing related object) is configured on the base manager but its runtime enforcement scope was not traced end-to-end.
+    confidence: low
+
+notes: >-
+  Invariants record correctness/security/recovery rules with their enforcement location. Entity references point to
+  repo:data-model entities; component references point to repo:architecture components.
+
+invariants:
+  - id: invariant:uuid-primary-keys
+    name: UUID primary keys
+    kind: identity
+    description: All domain entities use UUID primary keys (uuid7), exposed externally as b64id (urlsafe base64, no padding).
+    enforcement: src/base/db/models/__init__.py (BaseDBModel)
+    entities:
+      - entity:user
+      - entity:story
+    components:
+      - component:base
+    status: current
+    evidence: [ev:base-model]
+    confidence: high
+  - id: invariant:lowercase-identity
+    name: Lowercased unique identity fields
+    kind: correctness
+    description: username/email/slug fields are lower-cased on write and unique, preventing case-collision duplicates.
+    enforcement: src/base/db/models/fields.py
+    entities:
+      - entity:user
+    components:
+      - component:base
+    status: current
+    evidence: [ev:fields]
+    confidence: high
+  - id: invariant:project-unique-story-ref
+    name: Per-project unique story reference
+    kind: correctness
+    description: Story ref is unique within a project, allocated from a per-project Postgres sequence; (project, ref) is unique.
+    enforcement: src/projects/references/__init__.py + ProjectReferenceMixin constraints
+    entities:
+      - entity:story
+      - entity:project-reference-sequence
+    components:
+      - component:projects
+    status: current
+    evidence: [ev:references, ev:stories]
+    confidence: high
+  - id: invariant:workflow-slug-unique
+    name: Workflow slug unique per project
+    kind: correctness
+    description: Workflow slug is unique within a project and synced from name on save.
+    enforcement: src/workflows/models.py (UniqueConstraint + sync_slug_on_save)
+    entities:
+      - entity:workflow
+    components:
+      - component:workflows
+    status: current
+    evidence: [ev:workflows, ev:slug]
+    confidence: high
+  - id: invariant:story-tag-label-unique
+    name: Story tag label unique per project (case-insensitive)
+    kind: correctness
+    description: StoryTag label is unique within a project ignoring case, and color is bounded.
+    enforcement: src/stories/tags/models.py (UniqueConstraint + CheckConstraint)
+    entities:
+      - entity:story-tag
+    components:
+      - component:stories
+    status: current
+    evidence: [ev:tags]
+    confidence: high
+  - id: invariant:membership-unique
+    name: Membership unique per user and reference
+    kind: correctness
+    description: A user has at most one membership per workspace and per project; role deletion is RESTRICTed.
+    enforcement: src/memberships/models.py (UniqueConstraint + on_delete RESTRICT)
+    entities:
+      - entity:membership
+      - entity:role
+    components:
+      - component:workspaces
+      - component:projects
+    status: current
+    evidence: [ev:memberships]
+    confidence: high
+  - id: invariant:invitation-email-unique
+    name: Invitation email unique per reference
+    kind: correctness
+    description: At most one pending invitation per email per workspace/project.
+    enforcement: src/memberships/models.py (UniqueConstraint)
+    entities:
+      - entity:invitation
+    components:
+      - component:workspaces
+      - component:projects
+    status: current
+    evidence: [ev:memberships]
+    confidence: high
+  - id: invariant:story-assignment-unique
+    name: Story assignment unique per user
+    kind: correctness
+    description: A user is assigned to a story at most once.
+    enforcement: src/stories/assignments/models.py (UniqueConstraint)
+    entities:
+      - entity:story-assignment
+    components:
+      - component:stories
+    status: current
+    evidence: [ev:assignments]
+    confidence: high
+  - id: invariant:ordered-entities
+    name: Ordered entities use sparse offsets
+    kind: correctness
+    description: Workflow/status/story ordering uses BigInteger order with offset 100 and neighbor-based offset calculation, avoiding full renumbering on reorder.
+    enforcement: src/commons/utils/ordering.py
+    entities:
+      - entity:workflow
+      - entity:workflow-status
+      - entity:story
+    components:
+      - component:commons
+    status: current
+    evidence: [ev:ordering]
+    confidence: high
+  - id: invariant:optimistic-concurrency
+    name: Optimistic concurrency on versioned entities
+    kind: correctness
+    description: Versioned entities (e.g., Story) increment version on update; protected-attribute updates require the caller's current_version to match.
+    enforcement: src/base/occ/repositories.py
+    entities:
+      - entity:story
+    components:
+      - component:base
+    status: current
+    evidence: [ev:occ, ev:stories]
+    confidence: high
+  - id: invariant:reorder-concurrency-guard
+    name: Reorder paths are guarded against concurrent lost updates
+    kind: correctness
+    status: current
+    description: WorkflowStatus/Story update and reorder paths must serialize or reject concurrent mutations (select_for_update row lock around reorder neighbor computation, or OCC version check) so concurrent reorders never produce duplicate or interleaved order values. Enforced 2026-12-09 - reorder serialized in-process by an asyncio.Lock and cross-process by select_for_update on the workflow statuses inside the transaction; verified by testplan:concurrency-reorder (3 passed) with a pre-refactor red baseline of duplicate order values.
+    enforcement: src/workflows/services/__init__.py (reorder_workflow_statuses + asyncio.Lock) + src/workflows/repositories.py (lock_workflow_statuses_for_update, select_for_update)
+    entities:
+      - entity:workflow-status
+      - entity:story
+    components:
+      - component:workflows
+      - component:commons
+    confidence: high
+  - id: invariant:soft-delete-storage
+    name: Storage objects soft-deleted and purged
+    kind: recovery
+    description: StoragedObject is soft-deleted (deleted_at) and purged after 90 days; attachments RESTRICT deletion of referenced storage.
+    enforcement: src/commons/storage/models.py + conf/storage.py
+    entities:
+      - entity:storaged-object
+      - entity:attachment
+    components:
+      - component:commons
+    status: current
+    evidence: [ev:storage]
+    confidence: high
+  - id: invariant:tus-upload-expiry
+    name: TUS uploads expire
+    kind: recovery
+    description: Incomplete TUS uploads expire after 48h and are cleaned, preventing orphaned pending files.
+    enforcement: src/configurations/conf/storage.py (TUS_UPLOAD_EXPIRATION + CLEAN_EXPIRED_TUS_UPLOAD_CRON)
+    entities:
+      - entity:tus-upload
+    components:
+      - component:commons
+    status: current
+    evidence: [ev:storage]
+    confidence: high
+  - id: invariant:read-notification-cleanup
+    name: Read notifications cleaned
+    kind: recovery
+    description: Read notifications are removed after 120 minutes via cron.
+    enforcement: src/configurations/conf/notifications.py
+    entities:
+      - entity:notification
+    components:
+      - component:notifications
+    status: current
+    evidence: [ev:notifications]
+    confidence: high
+  - id: invariant:feed-active-period
+    name: Feed active period non-overlap
+    kind: correctness
+    description: FeedItem active periods do not overlap via Postgres ExclusionConstraint on DateTimeRangeField.
+    enforcement: src/feeds/models.py
+    entities:
+      - entity:feed-item
+    components:
+      - component:feeds
+    status: current
+    evidence: [ev:feeds]
+    confidence: high
+  - id: invariant:jwt-rotation-blacklist
+    name: JWT refresh rotation with blacklist
+    kind: security
+    description: Refresh tokens rotate on use and old tokens are blacklisted (ROTATE_REFRESH_TOKENS + BLACKLIST_AFTER_ROTATION).
+    enforcement: src/configurations/settings.py (NINJA_JWT)
+    entities:
+      - entity:jwt-token
+    components:
+      - component:ninja_jwt
+    status: current
+    evidence: [ev:jwt]
+    confidence: high
+  - id: invariant:slug-sync-on-save
+    name: Slug synced from name on save
+    kind: correctness
+    description: Slug fields (workflow, role, template) are generated/synced from name with uniqueness handling on save.
+    enforcement: src/commons/utils/slug.py
+    entities:
+      - entity:workflow
+      - entity:role
+      - entity:project-template
+    components:
+      - component:commons
+    status: current
+    evidence: [ev:slug]
+    confidence: high
+  - id: invariant:generic-content-objects
+    name: Comments/attachments bound to generic content objects
+    kind: correctness
+    description: Comment and Attachment reference a GenericForeignKey (content_type + object_id, indexed) whose target must carry project context for authorization.
+    enforcement: src/comments/models.py + src/attachments/models.py
+    entities:
+      - entity:comment
+      - entity:attachment
+    components:
+      - component:comments
+      - component:attachments
+    status: current
+    evidence: [ev:generic-fk]
+    confidence: high
+  - id: invariant:fetch-mode-raise
+    name: Related-object fetch raises on missing
+    kind: correctness
+    description: Base manager uses fetch_mode FETCH_RAISE, surfacing missing related objects instead of silent None.
+    enforcement: src/base/db/models/__init__.py (BaseDBManager)
+    entities: []
+    components:
+      - component:base
+    status: current
+    evidence: [ev:base-model]
+    confidence: medium

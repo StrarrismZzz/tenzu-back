@@ -1,0 +1,546 @@
+schema_version: "1.0"
+artifact: architecture
+artifact_id: repo:architecture
+scope:
+  id: scope:repo
+  kind: repo
+  source: null
+  docs_path: /home/zhengxiaohui/.pi/agent/workspaces/--home-zhengxiaohui-course-tenzu-back--/docs/agent/api
+status: current
+evidence_mode: mixed
+last_validated: "2026-12-16T01:22:07Z"
+owners:
+  primary: null
+  source_of_truth: true
+depends_on:
+  artifacts:
+    - repo:repo-inventory
+    - repo:project-intent
+    - repo:validation-baseline
+  scopes:
+    - scope:repo
+  contracts: []
+evidence:
+  - id: ev:settings-py
+    kind: file
+    path: src/configurations/settings.py
+    symbol: null
+    command: null
+    observation: Declares INSTALLED_APPS (Django domain apps + ninja + allauth + procrastinate + corsheaders + daphne + servestatic), MIDDLEWARE (security, cors, CSRF, correlation-id, auth, allauth), PostgreSQL DB, ASGI via daphne, ninja_jwt auth, channels layer backend from EVENTS.PUBSUB_BACKEND, LOGGING, sentry_sdk.init(traces_sample_rate=1.0), Argon2 password hasher, procratinate worker middleware.
+    confidence: high
+  - id: ev:settings-conf
+    kind: file
+    path: src/configurations/conf/__init__.py
+    symbol: Settings
+    command: null
+    observation: Typed env config via pydantic-settings with env_prefix TENZU_, nested delimiter __; submodules for EMAIL, EVENTS, IMAGES, NOTIFICATIONS, STORAGE, TASKQUEUE, TOKENS, ACCOUNT, LDAP, LOGS; EXTRA_DEPS extension mechanism.
+    confidence: high
+  - id: ev:api-py
+    kind: file
+    path: src/configurations/api.py
+    symbol: api
+    command: null
+    observation: Single NinjaAPI instance (ORJSON parser/renderer, Swagger docs, AsyncJWTAuth default auth) aggregating routers from auth, system, projects, stories, workflows, workspaces, notifications, feeds, import_export, storage; central exception handlers for service/auth/validation errors.
+    confidence: high
+  - id: ev:urls-py
+    kind: file
+    path: src/configurations/urls.py
+    symbol: urlpatterns
+    command: null
+    observation: Routes /api/v1 to Ninja api.urls, /_allauth/accounts to allauth, /admin, /martor; admin registry restricted in non-DEBUG via ADMIN_PROD_VISIBLE_MODELS.
+    confidence: high
+  - id: ev:asgi-py
+    kind: file
+    path: src/configurations/asgi.py
+    symbol: application
+    command: null
+    observation: ProtocolTypeRouter with http -> django ASGI app and websocket -> AllowedHostsOriginValidator(URLRouter(events.routing.websocket_urlpatterns)).
+    confidence: high
+  - id: ev:stories-layout
+    kind: directory
+    path: src/stories/stories
+    symbol: null
+    command: null
+    observation: "Per-app layering: api/ (routers+validators), models.py, permissions.py, repositories.py, serializers/, services/, events/, notifications/, migrations/; services are async and call repositories (async ORM via sync_to_async)."
+    confidence: high
+  - id: ev:projects-layout
+    kind: directory
+    path: src/projects/projects
+    symbol: null
+    command: null
+    observation: Same layered layout as stories (api, models, permissions, repositories, serializers, services, events, signals, tasks), confirming the pattern is repo-wide.
+    confidence: high
+  - id: ev:docker-compose
+    kind: file
+    path: buildrun/docker/docker-compose/dev-env/docker-compose.yml
+    symbol: null
+    command: null
+    observation: "Services: tenzu-back (runserver), tenzu-back-test (pytest), tenzu-worker (procrastinate worker), tenzu-db (postgres:17, healthcheck), tenzu-redis (healthcheck), caddy (reverse proxy/TLS), tenzu-minio (S3-compatible), tenzu-ldap (profile)."
+    confidence: high
+  - id: ev:dockerfile
+    kind: file
+    path: buildrun/docker/tenzu/Dockerfile
+    symbol: null
+    command: null
+    observation: Multi-stage (base-image, production-image, dev-image) on python:3.14-slim; uv pip sync; node runtime for scripts; production runs as non-root default-user; compilemessages + collectstatic at build.
+    confidence: high
+  - id: ev:requirements
+    kind: file
+    path: buildrun/docker/tenzu/requirements/commons.in
+    symbol: null
+    command: null
+    observation: "Deps: django-ninja, pydantic, orjson, uvloop, channels[daphne], channels_redis, redis, procrastinate[django], django-allauth[headless,socialaccount,openid,saml], django-auth-ldap, django-storages[s3], sentry-sdk, easy-thumbnails, pycrdt-websocket, python-json-logger, rich, granian/gunicorn/uvicorn."
+    confidence: high
+  - id: ev:gitlab-ci
+    kind: file
+    path: .gitlab-ci.yml
+    symbol: null
+    command: null
+    observation: "GitLab CI components: build-deploy (docker build production-image), test image build, mirror to GitHub, ArgoCD GitOps demo deploy by updating values file."
+    confidence: high
+  - id: ev:events-manager
+    kind: file
+    path: src/events/event_manager.py
+    symbol: EventsManager.publish
+    command: null
+    observation: EventsManager publishes to system/user/project/workspace channels via channels layer group_send; catches redis AuthenticationError/ConnectionError and reports to Sentry (graceful degradation).
+    confidence: high
+  - id: ev:events-actions
+    kind: file
+    path: src/events/actions.py
+    symbol: SignInAction
+    command: null
+    observation: WebSocket action commands (signin/signout/subscribe/etc.) dispatched via pydantic action models; JWT channel_login; permission checks (permissions.check_permissions) on subscribe.
+    confidence: high
+  - id: ev:tasksqueue
+    kind: file
+    path: src/tasksqueue/middleware.py
+    symbol: collect_garbage_after_job
+    command: null
+    observation: Procrastinate worker middleware runs gc + malloc_trim before/after each job to control worker memory.
+    confidence: high
+  - id: ev:storage-conf
+    kind: file
+    path: src/configurations/conf/storage.py
+    symbol: StorageSettings
+    command: null
+    observation: Storage backends FileSystemStorage or S3Storage (django-storages); TUS resumable upload settings (expiration 48h, lock timeout); retention cron for deleted storage objects (90 days).
+    confidence: high
+  - id: ev:events-conf
+    kind: file
+    path: src/configurations/conf/events.py
+    symbol: EventsSettings
+    command: null
+    observation: "PUBSUB_BACKEND choices: InMemoryChannelLayer or RedisPubSubChannelLayer (default REDIS); debounce save delay 2s."
+    confidence: high
+  - id: ev:base-mixins
+    kind: file
+    path: src/base/db/models/mixins.py
+    symbol: null
+    command: null
+    observation: Shared abstract model mixins (CreatedAtMetaInfoMixin, CreatedByMetaInfoMixin, ModifiedAtMetaInfoMixin, DeletedByMetaInfoMixin) reused across domain models.
+    confidence: high
+
+unknowns:
+  - id: unknown:availability-target
+    description: No explicit SLO/availability target documented; reliability expectations inferred from compose healthchecks, retry configs, and Sentry-based degradation handling.
+    confidence: medium
+  - id: unknown:adr-history
+    description: No ADR/decision docs found; style rationale and alternatives_considered are inferred from dependency choices and code patterns, not from recorded decisions.
+    confidence: medium
+  - id: unknown:prod-server
+    description: Production WSGI/ASGI server is ambiguous (gunicorn, granian, uvicorn all present); dev compose uses manage.py runserver with daphne in INSTALLED_APPS.
+    confidence: medium
+  - id: unknown:secrets
+    description: LDAP/email/storage/token secrets live in unversioned secrets.env files; actual production values not observable in repo.
+    confidence: high
+
+notes: >-
+  Pass 1 inventory artifacts (repo-inventory.yaml, validation-baseline.yaml, scopes.yaml) were not present under the resolved
+  docs root, so this architecture artifact was reconstructed from direct repo observation. Scope resolved to repo-level
+  (focus "."). alternatives_considered and reliability/observability/security expectations contain inferred fields; each is
+  marked with confidence/unknowns rather than omitted.
+
+architecture:
+  style: >-
+    Async modular monolith (single Django deployable) split into domain apps, each following a layered,
+    hexagonal-inspired separation: Django-Ninja API routers -> async services (business logic) -> async repositories
+    (ORM data access) -> Django models, with pydantic serializers/validators and explicit side-effect boundaries
+    (Django Channels WebSocket events, Procrastinate background tasks, S3/file storage, email/notifications, Sentry).
+  style_rationale: >-
+    Django apps are grouped by domain (projects, stories, workflows, workspaces, users, notifications, etc.) and share a
+    consistent internal layout, enabling independent feature development in one deployable. Async-first services use
+    sync_to_async to bridge the synchronous ORM, matching the ASGI (daphne/channels) runtime. pydantic v2 + django-ninja
+    provide typed request/response schemas, OpenAPI docs, and centralized error mapping. pydantic-settings gives a typed,
+    env-driven configuration surface (TENZU_* prefix, nested __ delimiter). Out-of-band concerns (events, jobs, storage,
+    email) are kept out of the request path via dedicated modules, with each app publishing domain events rather than
+    calling other apps directly.
+  alternatives_considered:
+    - name: microservices
+      chosen: false
+      rationale: Repo is a single Django deployable with shared DB and in-process event publishing; no evidence of service split.
+      confidence: medium
+    - name: django-rest-framework
+      chosen: false
+      rationale: django-ninja selected instead; provides async views, pydantic schemas, and OpenAPI docs with less boilerplate.
+      confidence: medium
+    - name: celery
+      chosen: false
+      rationale: Procrastinate (Postgres-backed) selected for background jobs, avoiding an extra broker; Redis is used only for pubsub.
+      confidence: medium
+    - name: graphql
+      chosen: false
+      rationale: REST via django-ninja OpenAPI selected; no GraphQL dependency present.
+      confidence: medium
+    - name: polling-for-live-updates
+      chosen: false
+      rationale: Django Channels WebSocket selected for realtime events and collaborative editing (pycrdt/Yjs).
+      confidence: medium
+  boundaries:
+    - name: request-path
+      description: HTTP requests handled synchronously within the request/response cycle by api -> services -> repositories -> models; no long-running work in views.
+    - name: realtime-path
+      description: Domain mutations publish typed events to system/user/project/workspace channels via EventsManager; clients subscribe over a single /events/ WebSocket.
+    - name: async-path
+      description: Deferred side effects (email, notifications, storage cleanup, import/export) dispatched through Procrastinate tasks executed by a separate worker process.
+    - name: storage-path
+      description: File uploads use TUS resumable protocol to FileSystemStorage or S3 (django-storages), with easy-thumbnails derivatives; static served by servestatic.
+    - name: trust-boundary
+      description: All API routes default to AsyncJWTAuth; WebSocket actions authenticate via JWT and authorize via permissions.check_permissions; admin restricted in production.
+  reliability_expectations:
+    availability_target: null
+    degradation_strategy: >-
+      Event publishing tolerates Redis AuthenticationError/ConnectionError by capturing to Sentry and continuing the
+      request path (observed in events/event_manager.py). Optional LDAP backend is activated via config.
+    recovery_strategy: >-
+      Background task retries with exponential backoff (EMAIL_RETRY_ATTEMPTS, IMPORTATION_RETRY_ATTEMPTS); periodic cron
+      cleanup for expired users/tokens, TUS uploads, and deleted storage objects.
+    backup_or_failover: >-
+      PostgreSQL (17) and Redis are stateful services with compose healthchecks; no explicit backup/failover config
+      observed in repo (deployment/operating handled via GitLab CI + ArgoCD outside this repo).
+  observability_expectations:
+    logs: >-
+      Structured logging via python-json-logger; rich console handler in dev; per-component loggers (django, daphne,
+      channels, events.consumers.event, events.consumers.collaboration, django_auth_ldap); correlation-id middleware.
+    metrics: null
+    traces: sentry_sdk.init with traces_sample_rate=1.0 (auto session tracking off).
+    alerts: null
+  security_assumptions:
+    - JWT authentication (ninja_jwt) with refresh rotation and blacklist; Argon2 default password hasher; Django password validators.
+    - Optional LDAP and django-allauth headless social/OpenID/SAML authentication; email verification disabled by default (ACCOUNT_EMAIL_VERIFICATION=none).
+    - CORS allowlist from BACKEND_URL/FRONTEND_URL/EXTRA_CORS; CSRF trusted origins; SESSION_COOKIE_SECURE/CSRF_COOKIE_SECURE; SECURE_PROXY_SSL_HEADER for TLS-terminating proxy.
+    - ALLOWED_HOSTS derived from BACKEND_URL/FRONTEND_URL/POD_IP (Kubernetes).
+    - WebSocket origin validation via AllowedHostsOriginValidator; per-channel permission checks.
+    - Rich-text sanitization via ALLOWED_URL_SCHEMES and ALLOWED_HTML_TAGS (martor feeds/admin).
+    - Secrets supplied via env (pydantic-settings), kept in unversioned secrets.env files.
+  deployment_shape:
+    container_image: python:3.14-slim multi-stage Docker build (production-image runs non-root default-user; dev-image for tests/dev).
+    services:
+      - tenzu-back (ASGI app behind caddy)
+      - tenzu-worker (procrastinate worker)
+      - postgres:17
+      - redis (pubsub)
+      - caddy (TLS reverse proxy, serves static/media)
+      - minio (S3-compatible object storage)
+      - ldap (optional profile)
+    runtime: Kubernetes-orchestrated deployment via GitLab CI build -> registry -> ArgoCD GitOps (POD_IP env implies K8s).
+  operating_model:
+    ci_cd: GitLab CI pipeline (build, test, release, build-deploy, mirror, merge); images pushed to registry; ArgoCD updates Helm values for demo env.
+    config: Typed env-driven settings (TENZU_* prefix); secrets unversioned; local dev via go-task Taskfile + docker compose.
+
+components:
+  - id: component:configurations
+    name: configurations
+    path: src/configurations
+    layer: config
+    responsibility: Django project config (pydantic-settings), URL routing, ASGI/WSGI entrypoints, conf submodules.
+    depends_on:
+      - component:commons
+      - component:auth
+      - component:ninja_jwt
+      - component:events
+      - component:tasksqueue
+  - id: component:base
+    name: base
+    path: src/base
+    layer: shared-framework
+    responsibility: Abstract model mixins/fields, repository helpers (neighbors), OCC, pagination, serializers, sampledata.
+    depends_on:
+      - component:commons
+  - id: component:commons
+    name: commons
+    path: src/commons
+    layer: shared-framework
+    responsibility: Utilities (uuid/slug/ordering/files/images), i18n, API exceptions/parsers/renderers, TUS storage models/services, validators.
+    depends_on: []
+  - id: component:memberships
+    name: memberships
+    path: src/memberships
+    layer: shared-framework
+    responsibility: Shared Role/Membership/Invitation base models (metaclass-generated per workspace/project reference).
+    depends_on:
+      - component:base
+      - component:commons
+      - component:permissions
+      - component:ninja_jwt
+  - id: component:permissions
+    name: permissions
+    path: src/permissions
+    layer: cross-cutting
+    responsibility: Shared permission choices and validators used by API and WebSocket authorization checks.
+    depends_on:
+      - component:commons
+  - id: component:auth
+    name: auth
+    path: src/auth
+    layer: cross-cutting
+    responsibility: Authentication backends (email/username, LDAP), allauth adapters, social auth API router.
+    depends_on:
+      - component:users
+      - component:commons
+      - component:ninja_jwt
+  - id: component:ninja_jwt
+    name: ninja_jwt
+    path: src/ninja_jwt
+    layer: cross-cutting
+    responsibility: Vendored JWT auth (AsyncJWTAuth, token rotation/blacklist) used as API default auth and WS channel login.
+    depends_on: []
+  - id: component:users
+    name: users
+    path: src/users
+    layer: domain
+    responsibility: User accounts, profiles, user API.
+    depends_on:
+      - component:base
+      - component:commons
+      - component:permissions
+  - id: component:workspaces
+    name: workspaces
+    path: src/workspaces
+    layer: domain
+    responsibility: Workspaces, workspace memberships and invitations.
+    depends_on:
+      - component:base
+      - component:commons
+      - component:permissions
+      - component:events
+  - id: component:projects
+    name: projects
+    path: src/projects
+    layer: domain
+    responsibility: Projects, project templates, memberships, invitations, project references.
+    depends_on:
+      - component:base
+      - component:commons
+      - component:permissions
+      - component:events
+      - component:tasksqueue
+  - id: component:workflows
+    name: workflows
+    path: src/workflows
+    layer: domain
+    responsibility: Workflows and workflow statuses (kanban/scrum board columns).
+    depends_on:
+      - component:base
+      - component:commons
+      - component:permissions
+  - id: component:stories
+    name: stories
+    path: src/stories
+    layer: domain
+    responsibility: Stories, assignments, tags; story ordering, blocknote content, collaborative editing events.
+    depends_on:
+      - component:base
+      - component:commons
+      - component:permissions
+      - component:events
+      - component:notifications
+  - id: component:comments
+    name: comments
+    path: src/comments
+    layer: domain
+    responsibility: Story comments.
+    depends_on:
+      - component:base
+      - component:commons
+      - component:permissions
+      - component:events
+  - id: component:attachments
+    name: attachments
+    path: src/attachments
+    layer: domain
+    responsibility: Story attachments and file references.
+    depends_on:
+      - component:base
+      - component:commons
+      - component:permissions
+  - id: component:feeds
+    name: feeds
+    path: src/feeds
+    layer: domain
+    responsibility: Activity feed items.
+    depends_on:
+      - component:base
+      - component:commons
+  - id: component:notifications
+    name: notifications
+    path: src/notifications
+    layer: domain
+    responsibility: In-app notifications, notification content events, notification tasks.
+    depends_on:
+      - component:base
+      - component:commons
+      - component:permissions
+      - component:events
+      - component:tasksqueue
+  - id: component:emails
+    name: emails
+    path: src/emails
+    layer: side-channel
+    responsibility: Email templates (generated from MJML) and email sending tasks.
+    depends_on:
+      - component:commons
+      - component:tasksqueue
+  - id: component:events
+    name: events
+    path: src/events
+    layer: platform
+    responsibility: Channels WebSocket consumers, event manager (channel fan-out), routing, correlation-id middleware.
+    depends_on:
+      - component:commons
+      - component:permissions
+      - component:ninja_jwt
+  - id: component:tasksqueue
+    name: tasksqueue
+    path: src/tasksqueue
+    layer: platform
+    responsibility: Procrastinate worker integration and per-job memory management middleware.
+    depends_on: []
+  - id: component:import_export
+    name: import_export
+    path: src/import_export
+    layer: domain
+    responsibility: Project import/export (async) with retry, validation, and upload handling.
+    depends_on:
+      - component:commons
+      - component:projects
+      - component:tasksqueue
+  - id: component:system
+    name: system
+    path: src/system
+    layer: domain
+    responsibility: System/healthcheck endpoints.
+    depends_on:
+      - component:commons
+
+dependency_direction:
+  layer_order:
+    - api
+    - services
+    - repositories
+    - models
+  rules:
+    - HTTP flow follows api -> services -> repositories -> models; models and repositories never import api.
+    - Domain apps may depend on base/commons/permissions/auth/ninja_jwt/events/tasksqueue; shared modules must not import domain apps.
+    - Cross-domain collaboration is via typed events (events.manager) and notifications, not direct service calls between apps.
+    - Background side effects are dispatched through procrastinate tasks registered in conf/tasksqueue.py TASKS_MODULES_PATHS.
+  notes: >-
+    Dependency enforcement is by convention (per-app layout and import discipline), not enforced by a linter/archguard
+    rule observed in the repo.
+
+execution_flows:
+  - id: flow:http-api-request
+    order: 1
+    name: HTTP API request
+    components:
+      - component:configurations
+      - component:ninja_jwt
+      - component:permissions
+      - component:stories
+      - component:events
+    steps:
+      - NinjaAPI receives request, AsyncJWTAuth validates token, ORJSON parser parses body.
+      - Router validates input via pydantic schema; permission checks via permissions module.
+      - Service executes business logic; repository performs async ORM access (sync_to_async).
+      - Domain mutation publishes typed event to channel layer (Redis) via EventsManager.
+      - ORJSONRenderer serializes response; central exception handlers map service/auth/validation errors.
+  - id: flow:websocket-events
+    order: 2
+    name: Realtime WebSocket events
+    components:
+      - component:events
+      - component:ninja_jwt
+      - component:permissions
+    steps:
+      - Client connects to /events/; EventConsumer accepts and starts anonymous.
+      - Client sends signin action with JWT; channel_login validates token and sets scope user.
+      - Client subscribes to user/project/workspace channels (permission-checked).
+      - Server publishes events via EventsManager group_send; consumer forwards action responses to clients.
+      - signout action broadcasts sign-out and unsubscribes channels.
+  - id: flow:collaboration
+    order: 3
+    name: Collaborative story editing (Yjs/pycrdt)
+    components:
+      - component:events
+      - component:stories
+    steps:
+      - Client connects to /collaboration/<project_id>/<story_ref> WebSocket.
+      - CollaborationConsumer (pycrdt Yjs) syncs a shared document for a story.
+      - Updates propagate to all connected peers on the same story.
+  - id: flow:background-tasks
+    order: 4
+    name: Background task execution
+    components:
+      - component:tasksqueue
+      - component:emails
+      - component:notifications
+      - component:commons
+    steps:
+      - Service defers work via procrastinate task (emails.tasks, notifications.tasks, users.tasks, projects.projects.tasks, commons.storage.tasks).
+      - tenzu-worker process picks up jobs; collect_garbage_after_job middleware frees memory.
+      - Retries with exponential backoff for email/importation; cron schedules for cleanup tasks.
+  - id: flow:import-export
+    order: 5
+    name: Project import/export
+    components:
+      - component:import_export
+      - component:projects
+      - component:commons
+      - component:tasksqueue
+    steps:
+      - Upload via TUS/storage with IMPORTATION_MAX_UPLOAD_FILE_SIZE validation.
+      - Async import task parses and transforms data into project model, retrying on failure.
+      - Export task serializes project data into a downloadable artifact.
+
+side_effect_boundaries:
+  - name: database-writes
+    description: All persistence goes through repository functions per app; models are not mutated directly by services/API.
+    enforced_at:
+      - component:base
+      - component:stories
+      - component:projects
+  - name: realtime-event-emission
+    description: Domain changes publish via events.manager; direct channel_layer use outside events module is avoided.
+    enforced_at:
+      - component:events
+  - name: background-jobs
+    description: Deferred work is dispatched via procrastinate tasks registered in TASKQUEUE.TASKS_MODULES_PATHS.
+    enforced_at:
+      - component:tasksqueue
+  - name: email-sending
+    description: Emails sent via configured MAILERS backend (SMTP/file); templates generated from MJML under src/mjml.
+    enforced_at:
+      - component:emails
+  - name: file-storage
+    description: Uploads handled by commons.storage (TUS) with FileSystemStorage or S3 backend; thumbnails via easy-thumbnails.
+    enforced_at:
+      - component:commons
+  - name: notifications
+    description: Notifications are created by services and delivered via notifications.tasks/emails.tasks, not inline in request path.
+    enforced_at:
+      - component:notifications
+  - name: error-reporting
+    description: Unexpected errors and event-publishing failures reported to Sentry (capture_exception).
+    enforced_at:
+      - component:events
+      - component:configurations

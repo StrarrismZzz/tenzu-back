@@ -1,0 +1,212 @@
+schema_version: "1.0"
+artifact: design_issues
+artifact_id: repo:design-issues
+scope:
+  id: scope:repo
+  kind: repo
+  source: /home/zhengxiaohui/course/tenzu-back
+  docs_path: /home/zhengxiaohui/.pi/agent/workspaces/--home-zhengxiaohui-course-tenzu-back--/docs/agent/api
+status: current
+evidence_mode: observed
+last_validated: "2026-12-16T01:22:07Z"
+owners:
+  primary: null
+  source_of_truth: true
+depends_on:
+  artifacts:
+    - repo:architecture
+    - repo:data-model
+    - repo:invariants
+    - repo:dependency-rules
+  scopes:
+    - scope:repo
+  contracts: []
+evidence:
+  - id: ev:import-matrix
+    kind: command
+    path: null
+    symbol: null
+    command: "grep -rE '^(from|import) <app>' --include='*.py' src (excl. tests/migrations)"
+    observation: Static import matrix exposes base<->commons cycle, commons->domain, base->domain (sampledata), workflows<->stories, memberships->import_export, users hub coupling.
+    confidence: high
+  - id: ev:tasksqueue-conf
+    kind: file
+    path: src/configurations/conf/tasksqueue.py
+    symbol: TaskQueueSettings
+    command: null
+    observation: TASKS_MODULES_PATHS includes "tokens.tasks" but no src/tokens package exists.
+    confidence: high
+  - id: ev:precommit
+    kind: file
+    path: .pre-commit-config.yaml
+    symbol: null
+    command: null
+    observation: ruff runs only --select=I (isort) + ruff-format; no broader lint ruleset configured; no ruff.toml/pyproject found.
+    confidence: high
+  - id: ev:story-model
+    kind: file
+    path: src/stories/stories/models.py
+    symbol: Story
+    command: null
+    observation: Story has both description (TextField) and description_binary (BinaryField) with migrations migrating one to the other.
+    confidence: high
+  - id: ev:requirements
+    kind: file
+    path: buildrun/docker/tenzu/requirements/commons.in
+    symbol: null
+    command: null
+    observation: granian, gunicorn, uvicorn, daphne all present; production server choice not pinned in config.
+    confidence: high
+  - id: ev:gitlab-ci
+    kind: file
+    path: .gitlab-ci.yml
+    symbol: null
+    command: null
+    observation: Production deploy via ArgoCD GitOps; no SLO/SLI definitions observed.
+    confidence: high
+
+unknowns:
+  - id: unknown:dynamic-imports
+    description: EXTRA_DEPS mechanism and import_module-based router loading are dynamic; their full dependency surface is untraced.
+    confidence: medium
+  - id: unknown:slo-docs
+    description: Availability/latency SLOs may live outside the repo (ArgoCD/SRE repo); not observable here.
+    confidence: medium
+
+notes: >-
+  Issues record structural drift, ownership gaps, ambiguity, and weak evidence around quality attributes, operability,
+  security boundaries, and ownership. Cross-references to repo:dependency-rules violations use issue:* ids (reference integrity).
+
+issues:
+  - id: issue:base-commons-cycle
+    kind: structural_drift
+    severity: medium
+    description: base and commons form a package-level import cycle (base/db/models -> commons.utils.uuid; commons/utils/ordering -> base.repositories.neighbors; commons/storage/models -> base.db.models).
+    evidence: src/base/db/models/__init__.py, src/commons/utils/ordering.py, src/commons/storage/models.py
+    components:
+      - component:base
+      - component:commons
+    rules:
+      - rule:no-cycles
+    recommended_action: Break the cycle by moving shared primitives (uuid/neighbors ordering) into a single lower-level module or defining a dependency direction between base and commons.
+  - id: issue:commons-storage-domain-coupling
+    kind: structural_drift
+    severity: medium
+    description: commons/storage (shared infrastructure) imports projects/workspaces permission checks and the User model, inverting the shared->domain boundary.
+    evidence: src/commons/storage/permissions.py, src/commons/storage/repositories.py, src/commons/storage/services.py
+    components:
+      - component:commons
+      - component:projects
+      - component:workspaces
+    rules:
+      - rule:shared-not-domain
+    recommended_action: Inject authorization checks via a plugin/callback or move storage authorization into a domain-level service; keep commons/storage persistence-only.
+  - id: issue:base-sampledata-domain-coupling
+    kind: ownership_gap
+    severity: medium
+    description: base hosts dev-only sampledata factories and a load_sampledata command that import all domain apps, making base depend on the whole domain.
+    evidence: src/base/sampledata/factories.py, src/base/sampledata/test_data.py, src/base/sampledata/demo_data.py, src/base/db/management/commands/load_sampledata.py
+    components:
+      - component:base
+    rules:
+      - rule:shared-not-domain
+    recommended_action: Relocate sampledata/factories out of base into a dedicated dev/test package (or per-app fixtures) so base remains a leaf framework.
+  - id: issue:events-domain-coupling
+    kind: structural_drift
+    severity: low
+    description: Platform events module imports domain models/permissions (projects, stories, workspaces, users) for channel naming and subscribe authorization.
+    evidence: src/events/channels.py, src/events/event_manager.py, src/events/actions.py, src/events/consumers.py
+    components:
+      - component:events
+    rules:
+      - rule:shared-not-domain
+    recommended_action: Accept as pragmatic (document as intentional) or extract channel-name/permission contracts into a neutral interface to reduce platform->domain coupling.
+  - id: issue:workflows-stories-bidirectional
+    kind: structural_drift
+    severity: medium
+    description: stories depends on workflows (FK to workflow/status) while workflows/services imports stories services/repositories, forming a bidirectional domain coupling.
+    evidence: src/stories/stories/models.py, src/workflows/services/__init__.py
+    components:
+      - component:workflows
+      - component:stories
+    rules:
+      - rule:cross-domain-via-events
+      - rule:no-cycles
+    recommended_action: Invert the workflow->story dependency (e.g., stories expose a re-home interface or use a service callback) to restore a single direction.
+  - id: issue:memberships-import-export-coupling
+    kind: structural_drift
+    severity: low
+    description: Shared memberships/services imports import_export.services and ProjectImportation model, coupling membership handling to a specific domain feature.
+    evidence: src/memberships/services/__init__.py
+    components:
+      - component:memberships
+      - component:import_export
+    rules:
+      - rule:cross-domain-via-events
+    recommended_action: Emit membership events and let import_export subscribe, rather than memberships importing import_export directly.
+  - id: issue:users-hub-coupling
+    kind: ownership_gap
+    severity: medium
+    description: users/services imports projects.*, workspaces.*, memberships, emails, auth, and events to orchestrate user deletion across domains, making users a coordination hub.
+    evidence: src/users/services/__init__.py
+    components:
+      - component:users
+    rules:
+      - rule:cross-domain-via-events
+    recommended_action: Replace direct cross-domain service calls with events/saga or a dedicated account-lifecycle service; document ownership of user deletion.
+  - id: issue:no-arch-enforcement
+    kind: missing_evidence
+    severity: medium
+    description: Layering/dependency rules are convention-only; no import-linter/archguard or CI dependency gate enforces them, so drift is likely over time.
+    evidence: .gitlab-ci.yml, .pre-commit-config.yaml
+    components:
+      - component:configurations
+    rules:
+      - rule:shared-not-domain
+      - rule:cross-domain-via-events
+    recommended_action: Add an import-linter (e.g., import-linter or a custom script) and wire it into CI to enforce the declared layers/rules.
+  - id: issue:dangling-tokens-tasks-module
+    kind: structural_drift
+    severity: medium
+    description: conf/tasksqueue.py TASKS_MODULES_PATHS references "tokens.tasks" but no tokens package exists; may fail import or log warnings at worker startup.
+    evidence: src/configurations/conf/tasksqueue.py
+    components:
+      - component:tasksqueue
+    rules: []
+    recommended_action: Remove the dangling "tokens.tasks" entry or restore the tokens module; verify procrastinate worker startup.
+  - id: issue:ruff-lint-unconfigured
+    kind: missing_evidence
+    severity: low
+    description: ruff is used only for isort (--select=I) and formatting; no ruff.toml/pyproject ruleset means broad lint rules (F/E/W/B) are not enforced, weakening quality-attribute evidence.
+    evidence: .pre-commit-config.yaml
+    components:
+      - component:configurations
+    rules: []
+    recommended_action: Add a ruff.toml with the standard ruleset and enable ruff check (not just isort) in pre-commit and CI.
+  - id: issue:no-explicit-slo
+    kind: missing_evidence
+    severity: low
+    description: No availability/latency SLO/SLI targets are defined in-repo; operability expectations rest on Sentry + healthcheck only.
+    evidence: .gitlab-ci.yml, src/system/api.py
+    components:
+      - component:system
+    rules: []
+    recommended_action: Document SLO/SLI targets (or reference an SRE repo) so operability quality attributes can be validated.
+  - id: issue:story-description-dual-field
+    kind: deferred_decision
+    severity: low
+    description: Story carries both description (TextField) and description_binary (BinaryField) with migrations migrating between them; canonical field and cleanup timeline are unclear.
+    evidence: src/stories/stories/models.py, src/stories/stories/migrations/0005_story_description_binary.py
+    components:
+      - component:stories
+    rules: []
+    recommended_action: Confirm which field is canonical post-migration and remove the legacy field once migration is complete.
+  - id: issue:production-server-ambiguity
+    kind: ambiguity
+    severity: low
+    description: granian, gunicorn, uvicorn, and daphne are all dependencies; the production ASGI/WSGI server is not pinned in config, leaving the runtime ambiguous.
+    evidence: buildrun/docker/tenzu/requirements/commons.in, src/configurations/asgi.py
+    components:
+      - component:configurations
+    rules: []
+    recommended_action: Pin and document the production server (and its worker settings) in the deploy configuration.
