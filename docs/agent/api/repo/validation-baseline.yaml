@@ -1,0 +1,210 @@
+schema_version: "1.0"
+artifact: validation_baseline
+artifact_id: repo:validation-baseline
+scope:
+  id: scope:repo
+  kind: repo
+  source: /home/zhengxiaohui/course/tenzu-back
+  docs_path: /home/zhengxiaohui/.pi/agent/workspaces/--home-zhengxiaohui-course-tenzu-back--/docs/agent/api
+status: current
+evidence_mode: observed
+last_validated: "2026-12-16T01:22:07Z"
+owners:
+  primary: null
+  source_of_truth: true
+depends_on:
+  artifacts:
+    - repo:repo-inventory
+  scopes:
+    - scope:repo
+  contracts: []
+evidence:
+  - id: ev:host-toolchain
+    kind: command
+    path: null
+    symbol: null
+    command: "python3 --version; docker --version; task --version; node --version; uv --version; pytest --version; psql --version"
+    observation: Host has Python 3.14.4, Docker 29.1.3, go-task 3.55.0, node v22.20.0; uv, pytest, psql are NOT installed; django is not importable (no local venv/deps).
+    confidence: high
+  - id: ev:docker-compose
+    kind: file
+    path: buildrun/docker/docker-compose/dev-env/docker-compose.yml
+    symbol: null
+    command: null
+    observation: Service images reference internal registry gitlab.biru.sh:4567; DB/Redis healthchecks defined; secrets/env via env_file.
+    confidence: high
+  - id: ev:taskfile
+    kind: file
+    path: buildrun/docker/docker-compose/dev-env/Taskfile.yml
+    symbol: null
+    command: null
+    observation: go-task tasks delegate to docker compose and in-container manage.py/pytest.
+    confidence: high
+  - id: ev:pytest
+    kind: file
+    path: src/pytest.ini
+    symbol: null
+    command: null
+    observation: pytest runs with --ds=tests.settings_test, --reuse-db --create-db, -n logical (xdist), asyncio auto mode.
+    confidence: high
+  - id: ev:requirements
+    kind: file
+    path: buildrun/docker/tenzu/requirements/devel.in
+    symbol: null
+    command: null
+    observation: Test/typing toolchain (pytest, mypy, django-stubs) installed only via devel image, not on host.
+    confidence: high
+
+  - id: ev:container-run
+    kind: command
+    path: null
+    symbol: null
+    command: "COMPOSE_BAKE=false task init-app; docker compose run --rm -T tenzu-back-test pytest -q -n 4"
+    observation: Full dev stack initialized successfully on 2026-12-02 (images built locally with GOPROXY/UV mirror overrides); test suite 1563 passed, 0 failed.
+    confidence: high
+unknowns:
+  - id: unknown:registry-access
+    description: Resolved 2026-12-02 - internal registry not pullable; images were built locally with registry mirrors (docker.m.daocloud.io, docker.1ms.run) and in-Dockerfile GOPROXY/UV index overrides.
+    confidence: medium
+  - id: unknown:secrets-presence
+    description: Partially resolved 2026-12-02 - secrets.env blank-value lines (overriding dev.env) were commented out; secrets.env.bak backup remains untracked and should be ignored or removed.
+    confidence: medium
+
+notes: >-
+  Validation baseline combines host toolchain inspection (cold checkout) with container-run evidence from 2026-12-02:
+  task init-app completed and the full pytest suite passed (1563/0) inside tenzu-back-test. Host-side lint/type entries
+  remain blocked because Python tooling lives only in the devel image.
+
+commands:
+  - id: command:manage
+    status: blocked
+    result: null
+    note: Requires Django deps (absent on host); run inside container via `task manage -- <sub>`.
+  - id: command:manage-check
+    status: blocked
+    result: null
+    note: Same as manage; run inside container after stack is up.
+  - id: command:manage-migrate
+    status: blocked
+    result: null
+    note: Requires tenzu-db healthy + Django deps in container.
+  - id: command:manage-collectstatic
+    status: blocked
+    result: null
+    note: Requires container env; also performed at image build time.
+  - id: command:manage-load-sampledata
+    status: blocked
+    result: null
+    note: Requires migrated DB; via `task init-data` or `task reload-all-data`.
+  - id: command:manage-flushexpiredtokens
+    status: blocked
+    result: null
+    note: Requires container; cron/scheduled command.
+  - id: command:pytest
+    status: available
+    result: "1563 passed, 0 failed (2026-12-02, docker compose run --rm -T tenzu-back-test pytest -q -n 4)"
+    note: Host has no Python deps; run inside container. `task test` entry currently broken (its container is one-shot and exited), use docker compose run --rm -T tenzu-back-test.
+  - id: command:task-build
+    status: available
+    result: null
+    note: go-task and docker present on host; build may require registry access or network to fetch base images.
+  - id: command:task-up
+    status: available
+    result: null
+    note: go-task/docker present; depends on image availability and secrets.env/caddy.env.
+  - id: command:task-test
+    status: available
+    result: null
+    note: Delegates pytest into container; blocked until images built and stack up.
+  - id: command:task-shell
+    status: available
+    result: null
+    note: Requires running tenzu-back container.
+  - id: command:task-migrate
+    status: available
+    result: null
+    note: Requires running container + tenzu-db.
+  - id: command:task-init-app
+    status: available
+    result: "Completed 2026-12-02 (COMPOSE_BAKE=false; local image build with GOPROXY and UV mirror overrides; docker registry-mirrors daocloud+1ms)"
+    note: Full init (build + up + reload-all-data + compilemessages).
+  - id: command:task-init-data
+    status: available
+    result: null
+    note: Requires migrated DB.
+  - id: command:task-reload-all-data
+    status: available
+    result: null
+    note: Resets DB and copies schema for frontend E2E.
+  - id: command:task-reset-db
+    status: available
+    result: null
+    note: Requires tenzu-db + tenzu-minio running.
+  - id: command:task-compile-dep
+    status: available
+    result: null
+    note: Runs uv pip compile inside container (uv not on host).
+  - id: command:task-logs
+    status: available
+    result: null
+    note: Requires running compose stack.
+  - id: command:ruff
+    status: blocked
+    result: null
+    note: ruff not installed on host; install via `task install-deps` (brew) or run in container.
+  - id: command:ruff-format
+    status: blocked
+    result: null
+    note: ruff not installed on host.
+  - id: command:mypy
+    status: blocked
+    result: null
+    note: mypy not installed on host; available in devel image.
+  - id: command:pre-commit
+    status: blocked
+    result: null
+    note: pre-commit not installed on host; install via `task install-deps`.
+  - id: command:uv-pip-compile
+    status: blocked
+    result: null
+    note: uv not on host; run via `task compile-dep` in container.
+  - id: command:npm-emails
+    status: blocked
+    result: null
+    note: Requires node_modules in src/mjml and npm run emails (in container).
+
+blockers:
+  - id: blocker:no-local-deps
+    severity: high
+    description: Django and all Python deps absent on host (django not importable); pytest/ruff/mypy/uv/psql not installed.
+    affects:
+      - command:pytest
+      - command:ruff
+      - command:ruff-format
+      - command:mypy
+      - command:pre-commit
+      - command:uv-pip-compile
+  - id: blocker:internal-registry
+    severity: medium
+    description: Compose images reference internal registry gitlab.biru.sh:4567; pulling requires credentials/VPN or local build.
+    affects:
+      - command:task-build
+      - command:task-up
+  - id: blocker:secrets-unversioned
+    severity: medium
+    description: secrets.env and caddy.env are gitignored; must be created from *_sample.env before stack start.
+    affects:
+      - command:task-up
+      - command:task-init-app
+recommended_order:
+  - command:pre-commit
+  - command:ruff
+  - command:ruff-format
+  - command:mypy
+  - command:task-build
+  - command:task-up
+  - command:manage-check
+  - command:manage-migrate
+  - command:pytest
+  - command:manage-collectstatic
+  - command:manage-load-sampledata

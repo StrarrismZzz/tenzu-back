@@ -1,0 +1,77 @@
+schema_version: "1.0"
+artifact: scopes
+artifact_id: repo:scopes
+scope:
+  id: scope:repo
+  kind: repo
+  source: /home/zhengxiaohui/course/tenzu-back
+  docs_path: /home/zhengxiaohui/.pi/agent/workspaces/--home-zhengxiaohui-course-tenzu-back--/docs/agent/api
+status: current
+evidence_mode: observed
+last_validated: "2026-12-02T11:32:44Z"
+owners:
+  primary: null
+  source_of_truth: true
+depends_on:
+  artifacts:
+    - repo:repo-inventory
+  scopes:
+    - scope:repo
+  contracts: []
+evidence:
+  - id: ev:git-root
+    kind: command
+    path: null
+    symbol: null
+    command: "git rev-parse --show-toplevel"
+    observation: Workspace root resolves to /home/zhengxiaohui/course/tenzu-back.
+    confidence: high
+  - id: ev:docs-root
+    kind: command
+    path: null
+    symbol: null
+    command: "ls docs/agent/api"
+    observation: Repo-local docs/agent/api does not exist, so the global overlay docs root is used.
+    confidence: high
+  - id: ev:src-tree
+    kind: directory
+    path: src
+    symbol: null
+    command: null
+    observation: Single src/ Python root containing the Django project and domain apps; whole-repo focus applies.
+    confidence: high
+
+unknowns:
+  - id: unknown:domain-scopes
+    description: Per-domain scopes (projects/stories/workflows/etc.) are not yet enumerated; to be added when a future pass targets a specific domain/path.
+    confidence: medium
+
+notes: >-
+  Focus for the current recon run is whole-repo (not path-like and not a single domain), so the canonical scope is
+  scope:repo. Domain/path scopes and their routing will be added when focus narrows.
+
+scopes:
+  - id: scope:repo
+    kind: repo
+    name: tenzu-back (whole repo)
+    source: /home/zhengxiaohui/course/tenzu-back
+    docs_path: /home/zhengxiaohui/.pi/agent/workspaces/--home-zhengxiaohui-course-tenzu-back--/docs/agent/api
+    description: Repo-level scope covering the entire Tenzu backend codebase.
+
+routing_rules:
+  - id: routing:repo-level
+    focus_kind: repo
+    target: "<docs-root>/repo/"
+    description: Repo-level artifacts (repo-inventory, architecture, project-intent, validation-baseline, etc.) live under the repo/ directory.
+  - id: routing:path-focus
+    focus_kind: path
+    target: "<docs-root>/scopes/by-path/<focus>/"
+    description: Path-like focus writes scoped artifacts under scopes/by-path/<focus>/.
+  - id: routing:domain-focus
+    focus_kind: domain
+    target: "<docs-root>/scopes/by-domain/<slug>/"
+    description: Domain focus writes scoped artifacts under scopes/by-domain/<slug>/.
+  - id: routing:default
+    focus_kind: null
+    target: "<docs-root>/repo/"
+    description: When focus is empty or whole-repo, route to repo-level scope (scope:repo).

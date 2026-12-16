@@ -1,0 +1,300 @@
+schema_version: "1.0"
+artifact: project_intent
+artifact_id: repo:project-intent
+scope:
+  id: scope:repo
+  kind: repo
+  source: /home/zhengxiaohui/course/tenzu-back
+  docs_path: /home/zhengxiaohui/.pi/agent/workspaces/--home-zhengxiaohui-course-tenzu-back--/docs/agent/api
+status: partial
+evidence_mode: mixed
+last_validated: "2026-12-16T01:22:07Z"
+owners:
+  primary: null
+  source_of_truth: true
+depends_on:
+  artifacts:
+    - repo:repo-inventory
+  scopes:
+    - scope:repo
+  contracts: []
+evidence:
+  - id: ev:publiccode
+    kind: file
+    path: publiccode.yml
+    symbol: null
+    command: null
+    observation: Product goal (lightweight PM for agile teams), features (workspaces, kanban, dark theme, permissions, SSO, multilanguages, REST API, attachments, comments, live collaboration), license AGPL-3.0, based on taiga-back, org BIRU.
+    confidence: high
+  - id: ev:settings
+    kind: file
+    path: src/configurations/settings.py
+    symbol: null
+    command: null
+    observation: Auth (JWT, allauth social/headless, LDAP), CORS/CSRF/secure cookies, Argon2, i18n, permissions-backed API.
+    confidence: high
+  - id: ev:auth-conf
+    kind: file
+    path: src/configurations/conf/auth.py
+    symbol: LDAPActivation
+    command: null
+    observation: LDAP activation modes (no/strict/lax) with documented account-takeover caveat in lax mode.
+    confidence: high
+  - id: ev:permissions
+    kind: directory
+    path: src/permissions
+    symbol: null
+    command: null
+    observation: Dedicated shared permissions package used by API and WebSocket authorization.
+    confidence: high
+  - id: ev:events
+    kind: directory
+    path: src/events
+    symbol: null
+    command: null
+    observation: Realtime WebSocket events + pycrdt/Yjs collaboration consumer for stories.
+    confidence: high
+  - id: ev:import-export
+    kind: directory
+    path: src/import_export
+    symbol: null
+    command: null
+    observation: Async import/export with retries; tests/integration/taiga suggests legacy Taiga data compatibility.
+    confidence: medium
+  - id: ev:tests
+    kind: directory
+    path: src/tests
+    symbol: null
+    command: null
+    observation: Test suite spans unit, integration, and per-app tests (projects, stories, workflows, workspaces, etc.).
+    confidence: high
+  - id: ev:docker
+    kind: file
+    path: buildrun/docker/tenzu/Dockerfile
+    symbol: null
+    command: null
+    observation: Production image runs as non-root user; multi-stage build; env-driven config.
+    confidence: high
+  - id: ev:ci
+    kind: file
+    path: .gitlab-ci.yml
+    symbol: null
+    command: null
+    observation: GitLab CI with ArgoCD GitOps deploy; implies Kubernetes production deployment.
+    confidence: high
+
+unknowns:
+  - id: unknown:product-metrics
+    description: No explicit success metrics/KPIs (MAU, latency SLO, etc.) found in repo; only healthcheck and Sentry-based error tracking are observable.
+    confidence: high
+  - id: unknown:non-goals
+    description: Non-goals are inferred from absence (no billing, no time tracking, no GraphQL, no native mobile); no explicit non-goals doc found.
+    confidence: medium
+  - id: unknown:roadmap
+    description: publiccode.yml links an external roadmap (tenzu.net/roadmap); not available in repo.
+    confidence: high
+  - id: unknown:frontend
+    description: Frontend is a separate project (dev at :4200); its exact feature parity with this API is not in this repo.
+    confidence: medium
+
+notes: >-
+  Intent is reconstructed primarily from publiccode.yml plus code/config evidence. Fields with no direct source (success
+  metrics, non-goals, some journeys) are recorded as low-confidence placeholders with explicit unknowns rather than omitted.
+  status=partial reflects that intent is inferred, not confirmed from product docs in-repo.
+
+intent:
+  product_goal: >-
+    Provide a lightweight, open-source project-management backend for agile teams, centered on workspaces and kanban
+    boards with customizable workflows/statuses, a permissions system, SSO, live collaboration, and a REST API.
+  target_users:
+    - name: agile-teams
+      description: Agile product/engineering teams organizing work in kanban boards.
+      confidence: high
+    - name: project-managers
+      description: Users defining projects, workflows, and team membership/permissions.
+      confidence: high
+    - name: self-hosters
+      description: Organizations self-hosting an open-source PM tool (AGPL).
+      confidence: medium
+    - name: sso-enterprises
+      description: Enterprises requiring SSO (social OAuth, OpenID/SAML, LDAP).
+      confidence: medium
+  primary_journeys:
+    - name: onboarding-and-auth
+      steps:
+        - Sign up or log in via email/username, social provider, or LDAP.
+        - Receive JWT access/refresh tokens with rotation and blacklist.
+      confidence: high
+    - name: workspace-and-project-setup
+      steps:
+        - Create a workspace and invite members.
+        - Create a project and configure its workflow (boards + statuses).
+      confidence: high
+    - name: story-lifecycle
+      steps:
+        - Create stories in a project, assign members, tag, set status.
+        - Reorder stories and move them across workflow statuses.
+        - Comment and attach files (TUS resumable upload).
+      confidence: high
+    - name: live-collaboration
+      steps:
+        - Open a story and collaboratively edit content in real time (Yjs/pycrdt).
+        - Receive realtime events over WebSocket for project/workspace changes.
+      confidence: high
+    - name: notifications-and-feed
+      steps:
+        - Receive in-app notifications and activity feed items for project events.
+        - Receive email notifications via background tasks.
+      confidence: high
+    - name: import-export
+      steps:
+        - Import project data (incl. legacy Taiga compatibility) and export project snapshots.
+      confidence: medium
+  must_have_features:
+    - Workspaces and project spaces.
+    - Kanban boards with customizable workflows and statuses.
+    - Stories with assignments and tags.
+    - Comments and attachments (TUS resumable upload, thumbnails).
+    - Live collaboration on stories (Yjs/pycrdt).
+    - Permissions/roles system enforced on API and WebSocket.
+    - SSO (social OAuth, OpenID/SAML, LDAP) and JWT auth.
+    - Multilingual support (fr, en, es).
+    - REST API (OpenAPI docs) and realtime WebSocket events.
+    - Notifications and activity feed.
+    - Project import/export.
+    - Dark theme (frontend; referenced in publiccode features).
+  non_goals:
+    - name: billing-and-payments
+      rationale: No billing/payment code observed; tool is open-source and free.
+      confidence: low
+    - name: time-tracking
+      rationale: No time-tracking models/endpoints observed.
+      confidence: low
+    - name: graphql-api
+      rationale: REST/OpenAPI chosen; no GraphQL dependency.
+      confidence: medium
+    - name: native-mobile-app
+      rationale: publiccode lists platform "web" only.
+      confidence: medium
+  constraints:
+    - name: license
+      description: AGPL-3.0-or-later (copyleft).
+      confidence: high
+    - name: stack
+      description: Python/Django + PostgreSQL + Redis; async ASGI (daphne/channels).
+      confidence: high
+    - name: external-services
+      description: PostgreSQL >=15 and Redis >=7.1 required (publiccode.yml dependsOn).
+      confidence: high
+    - name: fork-lineage
+      description: Based on taiga-back; must preserve compatibility where integration tests reference taiga.
+      confidence: medium
+    - name: i18n
+      description: Translation catalogs for fr/en/es must be maintained.
+      confidence: high
+  assumptions:
+    - name: kanban-primary
+      description: Kanban/agile is the primary workflow model (default project template is "kanban").
+      confidence: high
+    - name: single-shared-db
+      description: One shared PostgreSQL database for all workspaces (no per-tenant DB).
+      confidence: medium
+    - name: frontend-separate
+      description: The SPA frontend is a separate project consuming this API/WebSocket.
+      confidence: high
+  open_questions:
+    - id: oq:slo
+      description: No explicit availability/latency SLO documented.
+    - id: oq:metrics
+      description: What product success metrics are tracked beyond healthcheck and Sentry error volume?
+    - id: oq:hosted-vs-selfhost
+      description: Relative priority of hosted (tenzu.app) vs self-hosted deployment is unclear.
+    - id: oq:workflow-models
+      description: Whether non-kanban workflows (scrum sprints) are planned is unclear.
+  quality_attributes:
+    - name: security
+      priority: high
+      scenario: A user can only read/mutate workspaces, projects, and stories they are authorized for, on both REST and WebSocket.
+      target: null
+      tradeoff_notes: LDAP "lax" mode documented as permitting account takeover on username conflict.
+    - name: correctness
+      priority: high
+      scenario: Concurrent story reordering/status updates do not corrupt ordering (OCC + neighbor repositories).
+      target: null
+      tradeoff_notes: null
+    - name: availability
+      priority: high
+      scenario: Realtime event publishing degrades gracefully (Sentry capture) if Redis is unavailable, without failing the request.
+      target: null
+      tradeoff_notes: null
+    - name: performance
+      priority: medium
+      scenario: Async ORM (sync_to_async), orjson, and uvloop keep request latency low under concurrent load.
+      target: null
+      tradeoff_notes: null
+    - name: maintainability
+      priority: medium
+      scenario: Consistent per-app layering and strict mypy typing let features evolve independently.
+      target: null
+      tradeoff_notes: null
+    - name: internationalization
+      priority: medium
+      scenario: UI/email strings are available in fr, en, es.
+      target: null
+      tradeoff_notes: null
+    - name: operability
+      priority: medium
+      scenario: Structured logs, Sentry traces, correlation IDs, and healthcheck enable production diagnosis.
+      target: null
+      tradeoff_notes: null
+  operating_constraints:
+    - name: containerized
+      description: Docker multi-stage build; production image runs as non-root user.
+      confidence: high
+    - name: kubernetes
+      description: GitLab CI + ArgoCD GitOps deploy; POD_IP env implies Kubernetes runtime.
+      confidence: medium
+    - name: env-config
+      description: All configuration via TENZU_* env vars (pydantic-settings); secrets unversioned.
+      confidence: high
+    - name: reverse-proxy
+      description: Caddy terminates TLS and proxies static/media and app routes.
+      confidence: high
+  success_metrics:
+    - name: api-health
+      description: /api/v1/healthcheck returns 200 (system router).
+      confidence: high
+    - name: error-volume
+      description: Sentry exception/trace volume used as operational signal (no numeric target observed).
+      confidence: medium
+    - name: product-kpis
+      description: No product success metrics (adoption, retention, etc.) found in repo.
+      confidence: low
+  risk_areas:
+    - name: ldap-lax-account-takeover
+      description: LDAP "lax" mode documented as permitting account takeover on username conflict.
+      evidence: src/configurations/conf/auth.py
+      confidence: high
+    - name: realtime-redis-dependency
+      description: Live events/collaboration depend on Redis pubsub availability.
+      evidence: src/events/event_manager.py
+      confidence: high
+    - name: import-export-complexity
+      description: Async import/export with legacy Taiga compatibility is complex and error-prone.
+      evidence: src/import_export, src/tests/integration/taiga
+      confidence: medium
+    - name: dangling-task-module
+      description: conf/tasksqueue.py references "tokens.tasks" but no tokens package exists.
+      evidence: src/configurations/conf/tasksqueue.py
+      confidence: medium
+
+goals:
+  - id: goal:agile-kanban-pm
+    name: Lightweight agile project management
+    description: Enable agile teams to manage work via workspaces and kanban boards.
+  - id: goal:realtime-collaboration
+    name: Realtime collaboration
+    description: Provide live collaborative story editing and realtime events.
+  - id: goal:open-source-selfhost
+    name: Open-source and self-hostable
+    description: Ship as AGPL open-source with self-hostable deployment.

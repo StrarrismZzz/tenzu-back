@@ -1,0 +1,288 @@
+schema_version: "1.0"
+artifact: dependency_rules
+artifact_id: repo:dependency-rules
+scope:
+  id: scope:repo
+  kind: repo
+  source: /home/zhengxiaohui/course/tenzu-back
+  docs_path: /home/zhengxiaohui/.pi/agent/workspaces/--home-zhengxiaohui-course-tenzu-back--/docs/agent/api
+status: current
+evidence_mode: observed
+last_validated: "2026-12-02T11:32:44Z"
+owners:
+  primary: null
+  source_of_truth: true
+depends_on:
+  artifacts:
+    - repo:repo-inventory
+    - repo:architecture
+    - repo:data-model
+    - repo:invariants
+  scopes:
+    - scope:repo
+  contracts: []
+evidence:
+  - id: ev:import-matrix
+    kind: command
+    path: null
+    symbol: null
+    command: "grep -rE '^(from|import) <app>' --include='*.py' src (excl. tests/migrations)"
+    observation: "Top-level import counts: commons 196, projects 162, base 153, workspaces 119, stories 110, users 89, memberships 76, permissions 60, ninja_jwt 56, import_export 43, workflows 31, comments 28, events 26, notifications 19, configurations 15, emails 13, feeds 11, auth 10, system 5, tasksqueue 1."
+    confidence: high
+  - id: ev:base-commons-cycle
+    kind: file
+    path: src/base/db/models/__init__.py
+    symbol: null
+    command: null
+    observation: base/db/models imports commons.utils.uuid; commons/utils/ordering imports base.repositories.neighbors, and commons/storage/models imports base.db.models -> base and commons mutually depend on each other.
+    confidence: high
+  - id: ev:commons-storage
+    kind: file
+    path: src/commons/storage/permissions.py
+    symbol: null
+    command: null
+    observation: commons/storage/permissions.py imports projects.projects.permissions and workspaces.workspaces.permissions; commons/storage/{repositories,services}.py import users.models.
+    confidence: high
+  - id: ev:base-sampledata
+    kind: directory
+    path: src/base/sampledata
+    symbol: null
+    command: null
+    observation: base/sampledata/{factories,test_data,demo_data}.py and base/db/management/commands/load_sampledata.py import all domain apps (users/projects/stories/workflows/workspaces/comments/memberships).
+    confidence: high
+  - id: ev:events-domain
+    kind: directory
+    path: src/events
+    symbol: null
+    command: null
+    observation: events/channels.py, event_manager.py, consumers.py, actions.py import projects/stories/workspaces/users models and permissions.
+    confidence: high
+  - id: ev:workflows-stories
+    kind: file
+    path: src/workflows/services/__init__.py
+    symbol: null
+    command: null
+    observation: workflows/services imports stories.stories.repositories and stories.stories.services, inverting the expected stories->workflows direction.
+    confidence: high
+  - id: ev:projects-stories
+    kind: file
+    path: src/projects/memberships/services.py
+    symbol: null
+    command: null
+    observation: projects/memberships/services.py imports stories.assignments.repositories (cleanup on membership removal).
+    confidence: high
+  - id: ev:memberships-import-export
+    kind: file
+    path: src/memberships/services/__init__.py
+    symbol: null
+    command: null
+    observation: memberships/services imports import_export.services and import_export.models.ProjectImportation (shared memberships -> domain import_export).
+    confidence: high
+  - id: ev:users-hub
+    kind: file
+    path: src/users/services/__init__.py
+    symbol: null
+    command: null
+    observation: users/services imports projects.*, workspaces.*, memberships, emails, auth, events for user-deletion orchestration.
+    confidence: high
+  - id: ev:arch-deps
+    kind: file
+    path: /home/zhengxiaohui/.pi/agent/workspaces/--home-zhengxiaohui-course-tenzu-back--/docs/agent/api/repo/architecture.yaml
+    symbol: dependency_direction
+    command: null
+    observation: Architecture already records intended layering (api->services->repositories->models) and convention-only enforcement.
+    confidence: high
+
+unknowns:
+  - id: unknown:runtime-imports
+    description: Import analysis is static (grep of module-level imports); dynamic imports (import_module, EXTRA_DEPS) and lazy string FK refs are not fully traced.
+    confidence: medium
+  - id: unknown:test-imports
+    description: tests/ and migrations/ were excluded from the matrix; their own coupling is not covered here.
+    confidence: medium
+
+notes: >-
+  Layering is enforced by convention only (no import-linter or archguard). Violations below point to issue:* records in
+  repo:design-issues to avoid duplicating facts.
+
+layers:
+  - order: 1
+    name: api
+    modules: per-app api/ dirs and configurations/api.py routers
+    responsibility: HTTP request handling, validation, auth/permission checks.
+    may_import:
+      - services
+      - shared-framework
+  - order: 2
+    name: services
+    modules: per-app services/ dirs
+    responsibility: Business logic orchestration; publishes events and schedules tasks.
+    may_import:
+      - repositories
+      - models
+      - events
+      - notifications
+      - shared-framework
+  - order: 3
+    name: repositories
+    modules: per-app repositories.py
+    responsibility: Async ORM data access.
+    may_import:
+      - models
+      - shared-framework
+  - order: 4
+    name: models
+    modules: per-app models.py
+    responsibility: ORM entities and constraints.
+    may_import:
+      - shared-framework
+  - order: 5
+    name: shared-framework
+    modules: base, commons, permissions, ninja_jwt
+    responsibility: Cross-cutting primitives (models base, utilities, permissions, JWT).
+    may_import:
+      - shared-framework
+  - order: 6
+    name: platform
+    modules: events, tasksqueue, configurations
+    responsibility: WebSocket/channels, worker integration, composition root.
+    may_import:
+      - shared-framework
+      - domain
+  - order: 7
+    name: domain
+    modules: users, workspaces, projects, workflows, stories, comments, attachments, notifications, feeds, emails, import_export, system
+    responsibility: Feature domains.
+    may_import:
+      - shared-framework
+      - events
+      - other-domain-via-events
+
+rules:
+  - id: rule:api-calls-services
+    name: API layer only calls services
+    description: Routers validate and delegate to services; they must not reach repositories/models directly.
+    enforcement: convention
+    status: current
+  - id: rule:shared-not-domain
+    name: Shared modules must not import domain apps
+    description: base/commons/permissions/ninja_jwt must not depend on domain apps.
+    enforcement: convention
+    status: violated
+    violations:
+      - commons-storage-domain
+      - base-sampledata-domain
+  - id: rule:domain-may-use-shared
+    name: Domain apps may import shared modules
+    description: Domain apps are allowed to depend on base/commons/permissions/ninja_jwt.
+    enforcement: convention
+    status: current
+  - id: rule:cross-domain-via-events
+    name: Cross-domain collaboration via typed events
+    description: Domain apps should interact through events/notifications rather than direct service imports.
+    enforcement: convention
+    status: violated
+    violations:
+      - workflows-stories-direct
+      - projects-stories-direct
+      - memberships-import-export-direct
+  - id: rule:configurations-composition-root
+    name: configurations is the composition root
+    description: configurations/api.py and settings.py import all routers/apps; nothing should import configurations except for config access.
+    enforcement: convention
+    status: current
+  - id: rule:no-cycles
+    name: No circular package dependencies
+    description: Package-level import cycles are prohibited.
+    enforcement: convention
+    status: violated
+    violations:
+      - base-commons-cycle
+      - workflows-stories-cycle
+
+allowed_dependencies:
+  - from: api
+    to: services
+    note: Routers delegate to services.
+  - from: services
+    to: repositories
+    note: Services call repositories for data access.
+  - from: services
+    to: events
+    note: Services publish typed events via events.manager.
+  - from: repositories
+    to: models
+    note: Repositories query/update ORM models.
+  - from: domain
+    to: shared-framework
+    note: Domain apps use base/commons/permissions/ninja_jwt.
+  - from: domain
+    to: events
+    note: Domain apps publish events (manager) and define event content.
+  - from: platform
+    to: domain
+    note: configurations (composition root) and events (channel/permission names) reference domain types.
+
+violations:
+  - name: commons-storage-domain
+    severity: medium
+    description: commons/storage imports projects.projects.permissions, workspaces.workspaces.permissions, and users.models (shared infra -> domain).
+    evidence: src/commons/storage/permissions.py, src/commons/storage/repositories.py, src/commons/storage/services.py
+    related_issue: issue:commons-storage-domain-coupling
+  - name: base-sampledata-domain
+    severity: medium
+    description: base/sampledata/* and base/db/management/commands/load_sampledata.py import all domain apps (shared base -> domain, dev-only fixtures).
+    evidence: src/base/sampledata/factories.py, src/base/sampledata/test_data.py, src/base/sampledata/demo_data.py
+    related_issue: issue:base-sampledata-domain-coupling
+  - name: base-commons-cycle
+    severity: medium
+    description: base and commons import each other (base/db/models -> commons.utils.uuid; commons/utils/ordering -> base.repositories.neighbors; commons/storage/models -> base.db.models).
+    evidence: src/base/db/models/__init__.py, src/commons/utils/ordering.py, src/commons/storage/models.py
+    related_issue: issue:base-commons-cycle
+  - name: workflows-stories-direct
+    severity: medium
+    description: workflows/services imports stories.stories.repositories and stories.stories.services (reverse of stories->workflows data dependency).
+    evidence: src/workflows/services/__init__.py
+    related_issue: issue:workflows-stories-bidirectional
+  - name: workflows-stories-cycle
+    severity: medium
+    description: stories depends on workflows (FK) while workflows/services depends on stories/services -> bidirectional coupling.
+    evidence: src/stories/stories/models.py, src/workflows/services/__init__.py
+    related_issue: issue:workflows-stories-bidirectional
+  - name: projects-stories-direct
+    severity: low
+    description: projects/memberships/services.py imports stories.assignments.repositories for membership-removal cleanup.
+    evidence: src/projects/memberships/services.py
+    related_issue: issue:workflows-stories-bidirectional
+  - name: memberships-import-export-direct
+    severity: low
+    description: memberships/services imports import_export.services and ProjectImportation model (shared memberships -> domain import_export).
+    evidence: src/memberships/services/__init__.py
+    related_issue: issue:memberships-import-export-coupling
+  - name: events-domain-direct
+    severity: low
+    description: platform events layer imports domain models/permissions for channel naming and authorization.
+    evidence: src/events/channels.py, src/events/event_manager.py, src/events/actions.py, src/events/consumers.py
+    related_issue: issue:events-domain-coupling
+
+coupling_hotspots:
+  - name: stories
+    description: Central hub importing workflows/projects/comments/notifications/memberships and imported by workflows/projects/users/events/import_export.
+    evidence: ev:import-matrix
+    related_issue: issue:workflows-stories-bidirectional
+  - name: users
+    description: Imported by nearly every app; users/services imports many domains for user-deletion orchestration.
+    evidence: src/users/services/__init__.py
+    related_issue: issue:users-hub-coupling
+  - name: commons
+    description: Most-imported module (196 refs) but leaks into domain permission checks via commons/storage.
+    evidence: ev:import-matrix
+    related_issue: issue:commons-storage-domain-coupling
+  - name: events
+    description: Platform module that imports domain models, creating a platform->domain edge.
+    evidence: src/events
+    related_issue: issue:events-domain-coupling
+  - name: configurations
+    description: Composition root importing all routers/apps (expected hub).
+    evidence: src/configurations/api.py
+    related_issue: null

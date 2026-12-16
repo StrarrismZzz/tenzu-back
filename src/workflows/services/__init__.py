@@ -17,6 +17,7 @@
 #
 # You can contact BIRU at ask@biru.sh
 
+import asyncio
 from typing import Any
 from uuid import UUID
 
@@ -372,8 +373,44 @@ async def _calculate_offset(
     )
 
 
-@transaction_atomic_async()
+# Process-local reorder locks, one per running event loop. A module-level
+# asyncio.Lock would bind to the first loop that acquires it and then raise when
+# reused from another loop (pytest-asyncio creates a fresh loop per test).
+_reorder_locks: "dict[asyncio.AbstractEventLoop, asyncio.Lock]" = {}
+
+
+def _get_reorder_lock() -> "asyncio.Lock":
+    loop = asyncio.get_running_loop()
+    lock = _reorder_locks.get(loop)
+    if lock is None:
+        lock = asyncio.Lock()
+        _reorder_locks[loop] = lock
+    return lock
+
+
 async def reorder_workflow_statuses(
+    target_workflow: Workflow,
+    status_ids: list[UUID],
+    reorder: dict[str, Any] | None,
+    source_workflow: Workflow | None = None,
+) -> None:
+    """Serialise concurrent reorders within this process, then delegate.
+
+    The lock is acquired before the transaction opens, so a request that was
+    waiting computes its offset from the latest committed neighbour snapshot
+    instead of a stale one (prevents lost updates / duplicate order values).
+    """
+    async with _get_reorder_lock():
+        await _reorder_workflow_statuses_impl(
+            target_workflow=target_workflow,
+            status_ids=status_ids,
+            reorder=reorder,
+            source_workflow=source_workflow,
+        )
+
+
+@transaction_atomic_async()
+async def _reorder_workflow_statuses_impl(
     target_workflow: Workflow,
     status_ids: list[UUID],
     reorder: dict[str, Any] | None,
@@ -390,6 +427,16 @@ async def reorder_workflow_statuses(
         None will mean the "source_workflow" and the "target_workflow" are the same
     :return:
     """
+    # Concurrency guard (invariant:reorder-concurrency-guard): serialize all
+    # reorders touching this workflow by locking its statuses inside the
+    # transaction, before reading any neighbour snapshot. Multi-workflow moves
+    # lock both workflows in a deterministic (id-sorted) order to avoid deadlock.
+    locked_ids = {target_workflow.id}
+    if source_workflow:
+        locked_ids.add(source_workflow.id)
+    for wf_id in sorted(locked_ids, key=lambda x: str(x)):
+        await workflows_repositories.lock_workflow_statuses_for_update(wf_id)
+
     if not source_workflow:
         source_workflow = target_workflow
 

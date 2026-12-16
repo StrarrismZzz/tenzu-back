@@ -57,6 +57,7 @@ RUN TENZU_SECRET_KEY=secret TENZU_TOKENS__SIGNING_KEY=secret2 ./manage.py collec
 ####
 
 FROM base-image AS dev-image
+ENV UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple
 # replace with --mount=type=bind in RUN once supported by our CI build
 COPY ./buildrun/docker/tenzu/requirements/devel.txt /tenzu/devel.txt
 # Install dependencies

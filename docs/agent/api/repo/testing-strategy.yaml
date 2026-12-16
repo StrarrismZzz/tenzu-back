@@ -1,0 +1,392 @@
+schema_version: "1.0"
+artifact: testing_strategy
+artifact_id: repo:testing-strategy
+scope:
+  id: scope:repo
+  kind: repo
+  source: /home/zhengxiaohui/course/tenzu-back
+  docs_path: /home/zhengxiaohui/.pi/agent/workspaces/--home-zhengxiaohui-course-tenzu-back--/docs/agent/api
+status: current
+evidence_mode: mixed
+last_validated: "2026-12-02T11:32:44Z"
+owners:
+  primary: null
+  source_of_truth: true
+depends_on:
+  artifacts:
+    - repo:repo-inventory
+    - repo:validation-baseline
+    - repo:project-intent
+    - repo:architecture
+    - repo:data-model
+    - repo:invariants
+    - repo:dependency-rules
+    - repo:design-issues
+  scopes:
+    - scope:repo
+  contracts: []
+evidence:
+  - id: ev:pytest-config
+    kind: file
+    path: src/pytest.ini
+    symbol: null
+    command: null
+    observation: pytest addopts -vvv --reuse-db --create-db --ignore=tests/integration --ignore=tests/unit --ds=tests.settings_test -n logical; asyncio auto mode; testpaths tests.
+    confidence: high
+  - id: ev:test-tree
+    kind: directory
+    path: src/tests
+    symbol: null
+    command: null
+    observation: 130 test files; per-app packages (api/services/repositories/validators) plus tests/unit and tests/integration (taiga legacy) and tests/utils (client, in-memory procrastinate app, factories).
+    confidence: high
+  - id: ev:conftest
+    kind: file
+    path: src/tests/conftest.py
+    symbol: null
+    command: null
+    observation: Autouse async-DB teardown workaround (locks connection to main thread); fixtures.py exposes client/sync_client/ssr_client, in_memory_app, tqmanager, project_template, empty_feed_items.
+    confidence: high
+  - id: ev:testclient
+    kind: file
+    path: src/tests/utils/testclient.py
+    symbol: null
+    command: null
+    observation: Async and sync Ninja test clients built on configurations.api, with auth helpers.
+    confidence: high
+  - id: ev:taskqueue-util
+    kind: file
+    path: src/tests/utils/taskqueue.py
+    symbol: null
+    command: null
+    observation: In-memory procrastinate app (procrastinate.testing) for asserting background jobs without a worker.
+    confidence: high
+  - id: ev:ci-test
+    kind: file
+    path: .gitlab-ci.yml
+    symbol: test
+    command: null
+    observation: CI test stage runs pytest --cov with cobertura+junit reports and coverage regex; check_migration runs makemigrations --check; postgres:17 service.
+    confidence: high
+  - id: ev:coverage-config
+    kind: file
+    path: src/.coveragerc
+    symbol: null
+    command: null
+    observation: branch coverage on, show_missing, omit tests/*; no --fail-under threshold configured.
+    confidence: high
+  - id: ev:integration-taiga
+    kind: directory
+    path: src/tests/integration/taiga
+    symbol: null
+    command: null
+    observation: Legacy Taiga integration tests (base/commons/events) exist but are ignored by default addopts (--ignore=tests/integration).
+    confidence: high
+  - id: ev:unit-taiga
+    kind: directory
+    path: src/tests/unit/taiga
+    symbol: null
+    command: null
+    observation: Legacy Taiga unit tests (auth/base/commons/emails/events/exceptions) exist but are ignored by default addopts (--ignore=tests/unit).
+    confidence: high
+  - id: ev:qa
+    kind: file
+    path: /home/zhengxiaohui/.pi/agent/workspaces/--home-zhengxiaohui-course-tenzu-back--/docs/agent/api/repo/project-intent.yaml
+    symbol: intent.quality_attributes
+    command: null
+    observation: "Quality attributes: security (high), correctness (high), availability (high), performance (medium), maintainability (medium), i18n (medium), operability (medium)."
+    confidence: high
+  - id: ev:invariants
+    kind: file
+    path: /home/zhengxiaohui/.pi/agent/workspaces/--home-zhengxiaohui-course-tenzu-back--/docs/agent/api/repo/invariants.yaml
+    symbol: null
+    command: null
+    observation: 18 recorded invariants (identity/correctness/recovery/security) that map to correctness/security test expectations.
+    confidence: high
+  - id: ev:design-issues
+    kind: file
+    path: /home/zhengxiaohui/.pi/agent/workspaces/--home-zhengxiaohui-course-tenzu-back--/docs/agent/api/repo/design-issues.yaml
+    symbol: null
+    command: null
+    observation: 14 design issues including no-arch-enforcement, dangling-tokens-tasks-module, story-description-dual-field, no-explicit-slo.
+    confidence: high
+
+unknowns:
+  - id: unknown:coverage-threshold
+    description: No numeric coverage target is defined anywhere; CI parses coverage but does not fail on a threshold.
+    confidence: medium
+  - id: unknown:e2e-scope
+    description: Frontend E2E runs against a copied DB schema (create-e2e-schema.sql) outside this repo; backend E2E test coverage is not present here.
+    confidence: medium
+
+notes: >-
+  Testing strategy connects recorded quality attributes and risks to concrete validation expectations. Risks referenced by
+  risk:* ids (repo:risk-register, produced 2026-12-02); invariants by invariant:* ids. The jwt-rotation-blacklist priority
+  keeps a plain risk name because risk-register has no matching entry yet.
+
+test_structure:
+  - id: ts:per-app
+    layer: unit/api
+    path: src/tests/<app>/
+    description: Per-domain packages test api, services, repositories, validators (e.g., stories/stories has test_api, test_services, test_repositories, test_validators, test_service_blocknote).
+  - id: ts:legacy-unit
+    layer: unit
+    path: src/tests/unit/taiga/
+    description: Legacy Taiga unit tests (auth, base, commons, emails, events, exceptions); excluded from default run via --ignore.
+  - id: ts:legacy-integration
+    layer: integration
+    path: src/tests/integration/taiga/
+    description: Legacy Taiga integration tests (base, commons, events); excluded from default run via --ignore.
+  - id: ts:utils
+    layer: test-infra
+    path: src/tests/utils/
+    description: "Shared fixtures and helpers: async/sync/ssr clients, in-memory procrastinate app (tqmanager), factories, samples, bad_params, admin, events, signals."
+  - id: ts:conftest
+    layer: test-infra
+    path: src/tests/conftest.py + fixtures.py
+    description: Autouse async-DB teardown workaround; project_template and empty_feed_items fixtures.
+  - id: ts:settings
+    layer: test-infra
+    path: src/tests/settings_test.py
+    description: Test Django settings used via --ds=tests.settings_test.
+  - id: ts:ci
+    layer: ci
+    path: .gitlab-ci.yml
+    description: GitLab test stage runs pytest --cov with cobertura/junit reports; check_migration runs makemigrations --check; postgres:17 service; npm ci for scripts.
+
+quality_attribute_coverage:
+  - quality_attribute: security
+    priority: high
+    status: partial
+    evidence: src/tests/permissions, src/tests/auth, src/tests/projects/memberships, src/tests/workspaces/memberships, src/tests/ninja_jwt
+    notes: Auth/permission and JWT tests exist; LDAP lax account-takeover and social-provider edge cases are not explicitly covered.
+  - quality_attribute: correctness
+    priority: high
+    status: partial
+    evidence: per-app test_services.py, test_repositories.py, test_validators.py
+    notes: Covers ordering, unique constraints, OCC at service/repository level; invariant-level regression tests are not consolidated into one suite.
+  - quality_attribute: availability
+    priority: high
+    status: gap
+    evidence: null
+    notes: No test for Redis/pubsub outage degradation (EventsManager capture_exception) or event-publish failure isolation.
+  - quality_attribute: performance
+    priority: medium
+    status: gap
+    evidence: null
+    notes: No load/benchmark tests or latency budgets; only parallel xdist execution is configured.
+  - quality_attribute: maintainability
+    priority: medium
+    status: gap
+    evidence: null
+    notes: mypy/ruff configured as separate tools, but no architecture/layer enforcement test exists (see issue:no-arch-enforcement).
+  - quality_attribute: internationalization
+    priority: medium
+    status: partial
+    evidence: src/tests/commons (i18n commands), CI compilemessages
+    notes: CI runs compilemessages; no assertion that fr/en/es catalogs stay complete.
+  - quality_attribute: operability
+    priority: medium
+    status: partial
+    evidence: src/tests/system, .gitlab-ci.yml check_migration
+    notes: Healthcheck test and makemigrations --check exist; no SLO-based checks or log/metric assertions.
+
+coverage_gaps:
+  - id: gap:redis-outage
+    description: Redis pubsub outage degradation path (EventsManager catches AuthenticationError/ConnectionError and reports to Sentry) is untested.
+    quality_attribute: availability
+    related_issue: null
+  - id: gap:performance
+    description: No load/performance/benchmark tests or latency SLO assertions.
+    quality_attribute: performance
+    related_issue: null
+  - id: gap:arch-enforcement
+    description: No automated architecture/layer dependency tests despite convention-only enforcement.
+    quality_attribute: maintainability
+    related_issue: issue:no-arch-enforcement
+  - id: gap:legacy-taiga-excluded
+    description: tests/unit and tests/integration (legacy Taiga) are ignored by default pytest addopts, so they do not run in normal CI.
+    quality_attribute: correctness
+    related_issue: null
+  - id: gap:ldap-lax
+    description: LDAP lax-mode username-conflict account-takeover scenario is documented but not explicitly tested.
+    quality_attribute: security
+    related_issue: null
+  - id: gap:backend-e2e
+    description: No backend end-to-end tests in repo; frontend E2E uses a copied schema outside this repo.
+    quality_attribute: correctness
+    related_issue: null
+  - id: gap:worker-startup
+    description: Procrastinate worker startup with TASKS_MODULES_PATHS (incl. dangling tokens.tasks) is not smoke-tested.
+    quality_attribute: operability
+    related_issue: issue:dangling-tokens-tasks-module
+  - id: gap:coverage-threshold
+    description: Coverage is reported but no --fail-under threshold is enforced.
+    quality_attribute: maintainability
+    related_issue: null
+  - id: gap:description-binary
+    description: Consistency/migration between Story.description and description_binary is not explicitly tested.
+    quality_attribute: correctness
+    related_issue: issue:story-description-dual-field
+
+risk_to_test_priorities:
+  - priority: high
+    risk: risk:ldap-lax-account-takeover
+    related_refs:
+      - issue:memberships-import-export-coupling
+    validation_expectation: Username conflict between LDAP and local user in lax mode cannot hijack the local account.
+    suggested_test: Auth unit/integration test asserting conflict resolution and no takeover in CAN_USE (lax) mode.
+    current_status: gap
+  - priority: high
+    risk: risk:redis-pubsub-outage-degradation
+    related_refs:
+      - invariant:optimistic-concurrency
+    validation_expectation: A Redis connection/auth failure during event publish is captured (Sentry) and the request path still completes.
+    suggested_test: Mock EventsManager channel layer to raise ConnectionError; assert capture_exception and no request failure.
+    current_status: gap
+  - priority: high
+    risk: risk:import-export-data-integrity
+    related_refs:
+      - issue:memberships-import-export-coupling
+    validation_expectation: Project import/export round-trips data and retries transient failures; legacy Taiga fixtures import correctly.
+    suggested_test: Round-trip import/export test plus retry/exponential-backoff test; re-enable tests/integration/taiga.
+    current_status: partial
+  - priority: medium
+    risk: risk:workflows-stories-bidirectional
+    related_refs:
+      - issue:workflows-stories-bidirectional
+    validation_expectation: Deleting a workflow/status re-homes or deletes its stories without breaking ordering/refs.
+    suggested_test: Contract test for story re-home on workflow/status deletion across both domains.
+    current_status: partial
+  - priority: medium
+    risk: risk:dangling-tasks-module-worker-startup
+    related_refs:
+      - issue:dangling-tokens-tasks-module
+    validation_expectation: Procrastinate worker starts without import errors for TASKS_MODULES_PATHS.
+    suggested_test: Worker startup smoke test that imports all registered task modules.
+    current_status: gap
+  - priority: medium
+    risk: risk:no-architecture-gate
+    related_refs:
+      - issue:no-arch-enforcement
+    validation_expectation: Layering rules (shared-not-domain, cross-domain-via-events, no-cycles) are machine-checked.
+    suggested_test: Add import-linter (or equivalent) and wire into CI as an architecture gate.
+    current_status: gap
+  - priority: medium
+    risk: risk:story-description-dual-field
+    related_refs:
+      - issue:story-description-dual-field
+    validation_expectation: description and description_binary stay consistent through the migration and only one is canonical.
+    suggested_test: Data migration test + serialization consistency test between both fields.
+    current_status: gap
+  - priority: medium
+    risk: jwt-rotation-blacklist
+    related_refs:
+      - invariant:jwt-rotation-blacklist
+    validation_expectation: Refreshing a token rotates it and blacklists the previous refresh token.
+    suggested_test: Token rotation/blacklist test (ninja_jwt suite) asserting old token rejection.
+    current_status: partial
+  - priority: low
+    risk: risk:production-server-ambiguity
+    related_refs:
+      - issue:production-server-ambiguity
+    validation_expectation: The pinned production server boots and serves ASGI/WSGI correctly.
+    suggested_test: Smoke test of the chosen production server entrypoint.
+    current_status: gap
+
+  - priority: high
+    risk: concurrency-corruption
+    related_refs:
+      - invariant:optimistic-concurrency
+      - invariant:ordered-entities
+    validation_expectation: Two concurrent reorder requests on the same WorkflowStatus leave order monotonic without duplicates or lost updates; writes carrying a stale current_version are rejected with a structured error envelope.
+    suggested_test: Integration test issuing parallel PATCH reorder calls via asyncio.gather/pytest-xdist; assert final ordering and stale-write rejection. Red on current implementation, green after the guard lands.
+    current_status: gap
+known_blockers:
+  - id: blocker:no-local-deps
+    description: pytest/django deps absent on host; tests must run in Docker/CI (see repo:validation-baseline).
+    affects: all local test runs
+  - id: blocker:legacy-ignored
+    description: Default pytest addopts ignore tests/unit and tests/integration, so legacy Taiga suites are excluded unless explicitly selected.
+    affects: gap:legacy-taiga-excluded
+  - id: blocker:no-coverage-threshold
+    description: No --fail-under; coverage regressions are not gating.
+    affects: gap:coverage-threshold
+  - id: blocker:ci-image-scope
+    description: CI test image is built only on default branch and protected/merge-request pipelines (gitlab-ci rules), limiting where tests run.
+    affects: CI test execution
+
+operability_checks:
+  - id: op:system-check
+    command: python manage.py check
+    description: Django system checks pass with no errors.
+  - id: op:migration-check
+    command: python manage.py makemigrations --check
+    description: No missing migrations (enforced by CI check_migration job).
+  - id: op:migrate
+    command: python manage.py migrate
+    description: Migrations apply cleanly against a fresh PostgreSQL.
+  - id: op:collectstatic
+    command: python manage.py collectstatic --noinput
+    description: Static collection succeeds (also run at image build).
+  - id: op:compilemessages
+    command: python manage.py compilemessages
+    description: Translation catalogs compile (run in CI before pytest).
+  - id: op:healthcheck
+    command: GET /api/v1/healthcheck
+    description: Healthcheck endpoint returns 200 (src/system/api.py).
+  - id: op:worker-startup
+    command: python manage.py procrastinate worker (smoke)
+    description: Worker starts and imports all TASKS_MODULES_PATHS without error.
+  - id: op:cleanup-crons
+    command: flushexpiredtokens + storage/tus/notification cleanup crons
+    description: Retention cleanup commands run without error against a test DB.
+
+test_plans:
+  - id: testplan:security-auth
+    objective: Verify JWT rotation/blacklist, permission checks on API+WebSocket, and LDAP/social auth edge cases (incl. lax-mode conflict).
+    layer: unit/integration
+    related_refs:
+      - invariant:jwt-rotation-blacklist
+      - invariant:lowercase-identity
+      - issue:commons-storage-domain-coupling
+  - id: testplan:correctness-invariants
+    objective: Regression-test the recorded invariants (unique constraints, ordering, OCC versioning, soft-delete retention) at service/repository level.
+    layer: unit
+    related_refs:
+      - invariant:optimistic-concurrency
+      - invariant:ordered-entities
+      - invariant:project-unique-story-ref
+      - invariant:soft-delete-storage
+  - id: testplan:concurrency-reorder
+    status: implemented
+    test_file: src/tests/workflows/test_contracts_concurrency.py
+    objective: Concurrent reorder and reference allocation are safe; stale OCC writes are rejected; WorkflowStatus update/reorder paths are guarded. IMPLEMENTED 2026-12-09 - 3 contract tests; red baseline reproduced duplicate order values ([3,3,4,4,104,104,204]) before the guard, green (3 passed) after. Stale-write control (Story PATCH with stale version -> 400) passes as a positive control.
+    layer: integration
+    related_refs:
+      - risk:concurrency-corruption
+      - invariant:optimistic-concurrency
+      - invariant:ordered-entities
+  - id: testplan:realtime-degradation
+    objective: Assert event publish failures (Redis down) are captured and do not fail the request path.
+    layer: unit
+    related_refs:
+      - invariant:fetch-mode-raise
+  - id: testplan:import-export
+    objective: Validate project import/export round-trip, retry/backoff, and legacy Taiga compatibility.
+    layer: integration
+    related_refs:
+      - issue:memberships-import-export-coupling
+  - id: testplan:architecture-gate
+    objective: Enforce dependency/layering rules (no cycles, shared-not-domain) via import-linter in CI.
+    layer: ci
+    related_refs:
+      - issue:no-arch-enforcement
+      - issue:base-commons-cycle
+      - issue:workflows-stories-bidirectional
+  - id: testplan:operability-smoke
+    objective: Smoke-test migrate, collectstatic, compilemessages, healthcheck, worker startup, and cleanup crons.
+    layer: ci/ops
+    related_refs:
+      - issue:dangling-tokens-tasks-module
+      - issue:production-server-ambiguity
